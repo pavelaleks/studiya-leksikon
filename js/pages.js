@@ -1,7 +1,7 @@
 import { escapeHtml } from "./ui.js";
 import { legend, mark } from "./markup.js";
-import { EGE_TITLES } from "./ege.js?v=land199";
-import { readProgress } from "./progress.js?v=land199";
+import { EGE_TITLES } from "./ege.js?v=land200";
+import { readProgress } from "./progress.js?v=land200";
 import { STUDIO, studioTelegram, studioWhatsApp } from "./config.js";
 import { iconTelegram, iconWhatsApp } from "./icons.js";
 import { accessState, currentProfile } from "./supa.js";

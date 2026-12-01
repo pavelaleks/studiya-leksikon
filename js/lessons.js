@@ -3,17 +3,18 @@
  *  Преподаватель: #/cabinet/lessons — список и создание; #/cabinet/lesson/:id — конструктор и живая таблица.
  *  Ученик: #/lesson/:id — задания урока; #/lesson/:id/:item — одно задание с проверкой по правилам урока.
  */
-import { bz, bzDayStart, fromBz, fromBzInput, toBzInput } from "./tz.js?v=land199";
+import { bz, bzDayStart, fromBz, fromBzInput, toBzInput } from "./tz.js?v=land200";
 import { BASE } from "./config.js";
 import { escapeHtml } from "./ui.js";
-import { taskHref } from "./account.js?v=land199";
-import { bindCheck, bindWritten, checkBlockHtml, writtenBlockHtml } from "./practice.js?v=land199";
-import { SOURCES, bankFiles } from "./teacher.js?v=land199";
+import { loadRealNames, realNameOf, realNamesShown } from "./realnames.js?v=land200";
+import { taskHref } from "./account.js?v=land200";
+import { bindCheck, bindWritten, checkBlockHtml, writtenBlockHtml } from "./practice.js?v=land200";
+import { SOURCES, bankFiles } from "./teacher.js?v=land200";
 import { currentUser, humanError, showSolution, supa } from "./supa.js";
-import { nextLessonFor } from "./calendar.js?v=land199";
+import { nextLessonFor } from "./calendar.js?v=land200";
 import {
   EXAMS, alternativeTask, bindIntro, bindTimer, composeVariant, durationText, examState, finishExam, introHtml, resultsHtml, timerHtml,
-} from "./exams.js?v=land199";
+} from "./exams.js?v=land200";
 
 export const KIND = { classwork: "в классе", homework: "домашнее", test: "контрольная" };
 export const REVEAL = {
@@ -345,6 +346,7 @@ export async function insertItems(lessonId, tasks, opts, startPos = 0) {
 }
 
 export async function lessonsListView(host, render) {
+  const namesReady = loadRealNames().catch(() => null);
   const [{ data: lessons, error }, { data: groups }, { data: students }, { data: items }, { data: assignees }] = await Promise.all([
     supa
       .from("lessons")
@@ -357,6 +359,7 @@ export async function lessonsListView(host, render) {
     supa.from("lesson_assignees").select("lesson_id, student_id"),
   ]);
   if (error) throw humanError(error);
+  await namesReady;
   const { data: members } = await supa.from("group_members").select("group_id, student_id");
   const itemsOf = (id) => (items || []).filter((i) => i.lesson_id === id);
   const count = (id) => itemsOf(id).length;
@@ -403,11 +406,35 @@ export async function lessonsListView(host, render) {
     const wait = new Set(its.flatMap((it) => [...(waitBy.get(it.id) || [])])).size;
     return `<span class="l-progress"><span class="today-bar"><span style="width:${Math.round((100 * done) / roster.size)}%"></span></span>выполнили ${done} из ${roster.size}${
       wait ? ` · <b>на проверке ${wait}</b>` : ""
-    }</span>`;
+    }</span>${whoChips(l, roster, its)}`;
+  };
+  // Кто именно: каждый ученик с отметкой — сделал, на проверке, начал (k из n), не начинал.
+  // Настоящее имя (если записано и не выключено «👤 Имена»), иначе псевдоним.
+  const pseudoOf = (sid) => {
+    const p = (students || []).find((st) => st.id === sid);
+    return p?.full_name || p?.email || "ученик";
+  };
+  const nameOf = (sid) => (realNamesShown() && realNameOf(sid)) || pseudoOf(sid);
+  const whoChips = (l, roster, its) => {
+    const list = [...roster]
+      .map((sid) => {
+        const k = its.filter((it) => doneBy.get(it.id)?.has(sid)).length;
+        const wait = its.some((it) => waitBy.get(it.id)?.has(sid));
+        const st = k === its.length ? (wait ? "wait" : "ok") : k ? "part" : "none";
+        return { sid, k, st, name: nameOf(sid) };
+      })
+      .sort((a, b) => ["none", "part", "wait", "ok"].indexOf(a.st) - ["none", "part", "wait", "ok"].indexOf(b.st) || a.name.localeCompare(b.name, "ru"));
+    const MAX = 14;
+    const chip = (x) =>
+      `<span class="l-who-chip is-${x.st}" title="${escapeHtml(pseudoOf(x.sid))}: ${x.st === "ok" ? "сделал(а) всё" : x.st === "wait" ? "сдал(а), ждёт проверки" : x.st === "part" ? `сделано ${x.k} из ${its.length}` : "ещё не начинал(а)"}">${
+        x.st === "ok" ? "✓ " : x.st === "wait" ? "⏳ " : ""
+      }${escapeHtml(x.name)}${x.st === "part" ? ` <small>${x.k}/${its.length}</small>` : ""}</span>`;
+    return `<span class="l-who-chips">${list.slice(0, MAX).map(chip).join("")}${list.length > MAX ? `<span class="l-who-chip">ещё ${list.length - MAX}</span>` : ""}</span>`;
   };
   const rowHtml = (x) => {
     const { l, ph, due } = x;
-    const who = [l.groups?.title ? `группа «${l.groups.title}»` : "", l.profiles?.full_name || l.profiles?.email || "", extra(l.id) ? `${extra(l.id)} уч.` : ""]
+    const extraNames = (assignees || []).filter((a) => a.lesson_id === l.id).map((a) => nameOf(a.student_id));
+    const who = [l.groups?.title ? `группа «${l.groups.title}»` : "", l.student_id ? nameOf(l.student_id) : "", extraNames.length > 3 ? `${extraNames.length} уч.` : extraNames.join(", ")]
       .filter(Boolean)
       .join(" + ");
     const when =
@@ -424,9 +451,9 @@ export async function lessonsListView(host, render) {
         : l.auto_close_at && ["current", "past"].includes(ph)
           ? ` · <span class="l-closes${Date.parse(l.auto_close_at) - now < 86400000 ? " soon" : ""}">закроется ${fmtDT(l.auto_close_at)}</span>`
           : "";
-    const blob = [l.title, who, ...[...x.roster].map((sid) => (students || []).find((s) => s.id === sid)?.full_name || "")].join(" ").toLowerCase();
+    const blob = [l.title, who, ...[...x.roster].flatMap((sid) => [pseudoOf(sid), realNameOf(sid)])].join(" ").toLowerCase();
     return `
-      <a class="lit-item" href="#/cabinet/lesson/${l.id}" data-blob="${escapeHtml(blob)}" data-group="${l.group_id || ""}" data-who="${escapeHtml([...x.roster].join(" "))}" data-kind="${l.kind}">
+      <a class="lit-item" data-rn-skip href="#/cabinet/lesson/${l.id}" data-blob="${escapeHtml(blob)}" data-group="${l.group_id || ""}" data-who="${escapeHtml([...x.roster].join(" "))}" data-kind="${l.kind}">
         <span class="lit-item-n">${count(l.id)}</span>
         <span class="lit-item-body">
           <strong>${escapeHtml(l.title)}</strong>

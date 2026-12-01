@@ -10,11 +10,11 @@
  */
 import { escapeHtml } from "./ui.js";
 import { currentUser, supa } from "./supa.js";
-import { bindWritten, writtenBlockHtml } from "./practice.js?v=land199";
-import { bzDayStart } from "./tz.js?v=land199";
+import { bindWritten, writtenBlockHtml } from "./practice.js?v=land200";
+import { bzDayStart } from "./tz.js?v=land200";
 import {
   CHECKLIST, CRITERIA, EXAMPLES, NEW_LIT_TOPICS, PASS_RULE, PLAN, REQUIREMENTS, SAMPLE_SET, SECTIONS, SUB_TITLE, TEXTS, TRAINING_TOPICS, itogDates,
-} from "./itog-data.js?v=land199";
+} from "./itog-data.js?v=land200";
 
 const ROOT = "#/itog";
 const TABS = [

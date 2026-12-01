@@ -2848,3 +2848,13 @@ body.is-sheet .lr-root, body.is-reading .lr-root { display: none; }
 .l-closed { background: var(--surface); border: 1px solid var(--line); color: var(--ink-soft); }
 .l-closing { background: var(--accent-soft); border: 1px solid var(--accent); }
 .tt-row-btns { display: flex; gap: 6px; flex-wrap: wrap; flex: none; }
+.l-who-chips { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 6px; }
+.l-who-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 0.82rem; line-height: 1.5; border: 1px solid var(--line); color: var(--ink-soft); background: var(--card); }
+.l-who-chip small { font-size: 0.75rem; opacity: 0.8; }
+.l-who-chip.is-ok { border-color: transparent; background: var(--ok-bg); color: var(--ok); }
+.l-who-chip.is-wait { border-color: var(--gold); color: var(--ink); }
+.l-who-chip.is-part { border-color: var(--ink-soft); color: var(--ink); }
+.l-who-chip.is-none { color: var(--ink); }
+.lit-item-body .l-who-chips { display: flex; margin-top: 6px; }
+.lit-item-body .l-who-chip { display: inline-flex; margin-top: 0; }
+.lit-item-body .l-who-chip small { display: inline; margin: 0; }
