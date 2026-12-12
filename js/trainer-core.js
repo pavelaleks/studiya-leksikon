@@ -1,4 +1,4 @@
-// Общий движок тренажёров-лестниц: «Рентген предложения» (osnova.js), «Кто это сделал?» (odnosostavnye.js).
+// Общий движок тренажёров-лестниц: «Рентген предложения» (osnova.js), «Кто это сделал?» (odnosostavnye.js), «Второе имя» (prilozheniya.js).
 // Здесь — память и отправка результатов, страница ступеней, ход раунда, вопрос с вариантами, итог.
 // Тренажёр задаёт банк (levels) и свои виды шагов (steps): { kind: (run, item) => … }.
 import { escapeHtml } from "./ui.js";
@@ -16,13 +16,20 @@ export const norm = (w) => String(w).toLowerCase();
 
 /** Разбор разметки в список слов: { pre, w, post, role: s|p|a|null, opt, hl, i } и меток.
  *  [подлежащее] {сказуемое} {*связка} ^необязательное {0} — нулевая связка;
- *  _ — место деятеля (_я — сразу с подписью); |часть предложения| — выделить цветом. */
+ *  _ — место деятеля (_я — сразу с подписью); |часть предложения| — выделить цветом;
+ *  @определяемое <приложение>; (,) (-) () — место знака, оно хранится у предыдущего слова: gap = "," | "—" | "". */
 export function parse(src) {
   const out = [];
   let role = null;
   let hl = false;
   let n = 0;
+  let gaps = 0;
   for (const raw of src.trim().split(/\s+/)) {
+    const g = raw.match(/^\(([,-]?)\)$/);
+    if (g) {
+      Object.assign(out.at(-1), { gap: g[1] === "-" ? "—" : g[1], g: gaps++ });
+      continue;
+    }
     let t = raw;
     if (t.startsWith("|")) {
       hl = true;
@@ -34,23 +41,25 @@ export function parse(src) {
     else if (t.startsWith("_")) out.push({ slot: true, who: t.slice(1), hl });
     else {
       let opt = false;
-      const open = t.match(/^(\[|\{\*|\{)/);
+      const open = t.match(/^(\[|\{\*|\{|<)/);
       if (open) {
-        role = { "[": "s", "{*": "a", "{": "p" }[open[1]];
+        role = { "[": "s", "{*": "a", "{": "p", "<": "x" }[open[1]];
         t = t.slice(open[1].length);
       }
       if (t.startsWith("^")) {
         opt = true;
         t = t.slice(1);
       }
-      const close = /[\]}]/.test(t);
-      t = t.replace(/[\]}]/g, "");
+      const head = t.startsWith("@");
+      if (head) t = t.slice(1);
+      const close = /[\]}>]/.test(t);
+      t = t.replace(/[\]}>]/g, "");
       const pre = t.match(PUNCT_PRE)?.[0] || "";
       t = t.slice(pre.length);
       const post = t.match(PUNCT_POST)?.[0] || "";
       t = post ? t.slice(0, -post.length) : t;
       if (/^[—–-]$/.test(t)) out.push({ dash: true, hl });
-      else out.push({ pre, w: t, post, role, opt, hl, i: n++ });
+      else out.push({ pre, w: t, post, role: head ? "h" : role, opt, hl, i: n++ });
       if (close) role = null;
     }
     if (endHl) hl = false;
@@ -58,11 +67,19 @@ export function parse(src) {
   return out;
 }
 
-export const ROLE_CLASS = { s: "is-s", p: "is-p", a: "is-p is-a" };
+export const ROLE_CLASS = { s: "is-s", p: "is-p", a: "is-p is-a", x: "is-x", h: "is-h" };
 export const slotHtml = (who = "") => `<span class="os-slot ${who ? "is-on" : ""}">${escapeHtml(who)}</span>`;
 
-/** marks: Map(i → s|p) — что отмечено; truth — показать верный разбор. */
-export function sentenceHtml(all, { marks = new Map(), truth = false, tap = false, zero = false } = {}) {
+const SIGN = { ",": "запятая", "—": "тире", "": "нет знака" };
+/** Знак на своём месте: запятая и тире примыкают к слову. gaps — что расставил ученик (тогда место — кнопка). */
+const signHtml = (t, gaps) => {
+  if (t.gap === undefined) return "";
+  if (gaps) return `<button type="button" class="os-gap" data-g="${t.g}" aria-label="Место ${t.g + 1}: ${SIGN[gaps[t.g]]}">${gaps[t.g]}</button>`;
+  return t.gap ? `<span class="os-sign">${t.gap === "—" ? "&nbsp;—" : ","}</span>` : "";
+};
+
+/** marks: Map(i → s|p) — что отмечено; truth — показать верный разбор; gaps — знаки, которые ставит ученик. */
+export function sentenceHtml(all, { marks = new Map(), truth = false, tap = false, zero = false, gaps = null } = {}) {
   const html = (t) => {
     if (t.zero) return zero ? `<span class="os-zero" title="нулевая связка">∅</span>` : "";
     if (t.slot) return slotHtml(t.who);
@@ -72,7 +89,7 @@ export function sentenceHtml(all, { marks = new Map(), truth = false, tap = fals
     const inner = tap
       ? `<button type="button" class="${cls}" data-i="${t.i}" aria-pressed="${!!role}">${escapeHtml(t.w)}</button>`
       : `<span class="${cls}" data-i="${t.i}">${escapeHtml(t.w)}</span>`;
-    return `<span class="os-tok">${escapeHtml(t.pre)}${inner}${escapeHtml(t.post)}</span>`;
+    return `<span class="os-tok">${escapeHtml(t.pre)}${inner}${escapeHtml(t.post)}${signHtml(t, gaps)}</span>`;
   };
   const tokens = all.filter((t) => zero || !t.zero);
   return tokens

@@ -1,4 +1,4 @@
-/* Тренажёры-лестницы: «Рентген предложения» (#/trainer/osnova), «Кто это сделал?» (#/trainer/odnosostavnye).
+/* Тренажёры-лестницы: «Рентген предложения» (#/trainer/osnova), «Кто это сделал?» (#/trainer/odnosostavnye), «Второе имя» (#/trainer/prilozheniya).
    Знаки — школьные: подлежащее подчёркнуто одной чертой, сказуемое — двумя. Цвет их только дублирует. */
 #trainer-root { --os-s: var(--accent); --os-p: var(--forest); --os-s-bg: var(--accent-soft); --os-p-bg: var(--ok-bg); }
 
@@ -168,6 +168,37 @@
 .os-rule { max-height: calc(100svh - 40px); overflow: auto; }
 .os-rule .os-path li { grid-template-columns: 24px minmax(0, 1fr); padding: 8px 0; }
 .os-rule .os-path-a { grid-column: 2; }
+
+/* ---------- «Второе имя»: приложение волной, главное слово с крестиком, знаки ---------- */
+#trainer-root { --os-x: var(--os-s); }
+.os-w.is-x { color: var(--os-x); text-decoration: underline wavy var(--os-x) 1.5px; text-underline-offset: .3em; text-decoration-skip-ink: none; }
+.os-w.is-h { color: var(--os-p); }
+.os-w.is-h::before { content: "×"; position: absolute; left: 50%; top: -.62em; transform: translateX(-50%); font: 700 .62em/1 var(--sans); color: var(--os-p); }
+.os-sent.is-xray .os-w.is-x { color: var(--os-x); }
+.os-sent.is-xray .os-w.is-h { color: var(--os-p); }
+.os-sign { color: var(--os-x); font-weight: 700; }
+.is-why .os-sign { margin: 0 -.06em; padding: 0 .06em; border-radius: 6px; background: var(--os-s-bg); box-shadow: 0 0 0 2px var(--os-s-bg); }
+.is-live[data-brush="x"] .os-w:hover { background: var(--os-s-bg); }
+.os-gap { display: inline-grid; place-items: center; width: 1.25em; min-width: 34px; height: 44px; margin: 0 0 0 1px; padding: 0 0 7px; vertical-align: middle; font: 700 1em/1 var(--serif); color: var(--os-x); background: none; border: 0; cursor: pointer; position: relative; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.os-gap::before { content: ""; position: absolute; inset: 7px 2px; border: 1.5px dashed color-mix(in srgb, var(--ink-soft) 70%, transparent); border-radius: 8px; transition: background .15s, border-color .15s; }
+.os-gap:hover::before { border-color: var(--os-x); }
+.os-gap.is-on::before { border: 1.5px solid var(--os-x); background: var(--os-s-bg); z-index: -1; }
+.os-gap.is-on { z-index: 0; animation: os-pop .22s cubic-bezier(.3,1.5,.5,1); }
+.is-put { touch-action: manipulation; }
+.is-put.is-shake { animation: os-shake .45s; }
+.os-small { font-size: clamp(1.2rem, 1rem + .9vw, 1.5rem); }
+.os-turn { margin: 4px 0 14px; padding: 18px 22px 22px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); }
+.os-turn-q { margin: 0 0 2px; color: var(--ink-soft); font-weight: 600; }
+.os-turn-p { margin: 0; font-family: var(--serif); font-size: clamp(1.5rem, 1.1rem + 2vw, 2.2rem); line-height: 1.6; }
+.os-turn-h { display: inline-block; color: var(--os-p); animation: os-flip .6s .15s backwards cubic-bezier(.2,.8,.3,1); }
+@keyframes os-flip { from { transform: perspective(400px) rotateX(-90deg); opacity: 0; } }
+.os-turn .os-slot { line-height: 1.35; }
+.os-quick.is-no { color: var(--bad); }
+.os-pair { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: .12em; padding: 0 .28em; border-radius: 10px; background: var(--os-s-bg); line-height: 1.5; }
+.os-pair i { font-style: normal; font-weight: 700; color: var(--os-x); padding: 0 .12em; }
+.os-pair.is-set { display: inline; margin-right: -.08em; padding: .12em .12em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.os-pair b { color: var(--os-x); }
+.is-rules .os-opt strong { font-weight: 600; line-height: 1.4; }
 
 /* ---------- Приём, итог ---------- */
 .os-intro h1, .os-fin h1 { margin: 4px 0; }
