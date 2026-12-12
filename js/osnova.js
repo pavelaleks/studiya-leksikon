@@ -3,8 +3,8 @@
 // Ступень = короткий раунд: отметить основу прямо в предложении → назвать вид сказуемого → разбор.
 // Общий ход раунда, память и страница ступеней — в trainer-core.js.
 import { escapeHtml } from "./ui.js";
-import { LEVELS, REASONS, TYPES } from "./osnova-data.js?v=land203";
-import { ROLE_CLASS, createTrainer, joinRole, norm, parse, rand, sentenceHtml, words } from "./trainer-core.js?v=land203";
+import { LEVELS, REASONS, TYPES } from "./osnova-data.js?v=land204";
+import { ROLE_CLASS, createTrainer, joinRole, norm, parse, rand, sentenceHtml, words } from "./trainer-core.js?v=land204";
 
 const ROUND = { mark: 8, multi: 7, sort: 12 };
 const SKILLS = {

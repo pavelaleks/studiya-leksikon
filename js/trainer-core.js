@@ -1,4 +1,5 @@
-// Общий движок тренажёров-лестниц: «Рентген предложения» (osnova.js), «Кто это сделал?» (odnosostavnye.js), «Второе имя» (prilozheniya.js).
+// Общий движок тренажёров-лестниц: «Рентген предложения» (osnova.js), «Кто это сделал?» (odnosostavnye.js), «Второе имя» (prilozheniya.js),
+// «Чертёж предложения» (skhemy.js).
 // Здесь — память и отправка результатов, страница ступеней, ход раунда, вопрос с вариантами, итог.
 // Тренажёр задаёт банк (levels) и свои виды шагов (steps): { kind: (run, item) => … }.
 import { escapeHtml } from "./ui.js";
@@ -106,7 +107,8 @@ export const starsHtml = (n) => `<span class="os-stars" role="img" aria-label="�
 /**
  * cfg: slug, title, eyebrow, lede, demo, levels, skills {ключ: имя}, skillOf(item),
  *      choose(level, list) — состав раунда, steps {kind: fn}, exam {href, title, sub, done}, best — заголовок трёх звёзд,
- *      hubExtra — блок под лестницей, ruleExtra(level) — добавка к окну «Приём».
+ *      hubExtra — блок под лестницей, ruleExtra(level) — добавка к окну «Приём»,
+ *      demoHtml(src) — если у тренажёра своя разметка примеров.
  * Возвращает mount(root, sub).
  */
 export function createTrainer(cfg) {
@@ -114,6 +116,7 @@ export function createTrainer(cfg) {
   const SKILLS = cfg.skills;
   const HOME = `#/trainer/${cfg.slug}`;
   const MIX = 10;
+  const demoHtml = cfg.demoHtml || ((src, opts) => sentenceHtml(parse(src), opts));
   LEVELS.forEach((l) => l.items.forEach((it, k) => ((it.id = `${l.n}-${k + 1}`), (it.level = l.n), (it.kind = l.kind))));
   const ITEMS = new Map(LEVELS.flatMap((l) => l.items.map((it) => [it.id, it])));
 
@@ -180,7 +183,7 @@ export function createTrainer(cfg) {
           <p class="lede">${cfg.lede}</p>
           <p class="actions"><a class="btn btn-lg" href="${next ? `${HOME}/${next.n}` : `${HOME}/mix`}">${next ? (fresh ? "Начать с первой ступени" : `Продолжить: ступень ${next.n}`) : "Смешанный раунд"}</a></p>
         </div>
-        <div class="os-hero-x os-sent is-xray is-demo" aria-hidden="true">${sentenceHtml(parse(cfg.demo), { truth: true })}</div>
+        <div class="os-hero-x os-sent is-xray is-demo" aria-hidden="true">${demoHtml(cfg.demo, { truth: true })}</div>
       </header>
       <ol class="os-ladder">
         ${LEVELS.map((l) => {
@@ -190,7 +193,7 @@ export function createTrainer(cfg) {
             <a href="${HOME}/${l.n}">
               <span class="os-step-n">${l.n}</span>
               <span class="os-step-t"><strong>${l.title}</strong><span class="muted">${l.sub}</span></span>
-              <span class="os-step-demo os-sent" aria-hidden="true">${sentenceHtml(parse(l.demo), { truth: true, zero: true })}</span>
+              <span class="os-step-demo os-sent" aria-hidden="true">${demoHtml(l.demo, { truth: true, zero: true })}</span>
               <span class="os-step-r">${best === undefined ? `<small class="muted">${l.items.length} ${plural(l.items.length, "предложение", "предложения", "предложений")}</small>` : starsHtml(st)}</span>
             </a></li>`;
         }).join("")}
@@ -285,7 +288,7 @@ export function createTrainer(cfg) {
         <p class="eyebrow">Ступень ${l.n} из ${LEVELS.length}</p>
         <h1>${l.title}</h1>
         <p class="muted">${l.sub}</p>
-        <div class="os-sent os-intro-demo is-demo">${sentenceHtml(parse(l.demo), { truth: true, zero: true })}</div>
+        <div class="os-sent os-intro-demo is-demo">${demoHtml(l.demo, { truth: true, zero: true })}</div>
         <ol>${l.rule.map((r) => `<li>${r}</li>`).join("")}</ol>
         <button type="button" class="btn btn-lg" data-go>Понятно, начать</button>
       </div>`;

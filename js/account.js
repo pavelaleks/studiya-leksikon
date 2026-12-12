@@ -1,15 +1,15 @@
 /** Вход, регистрация и личный кабинет ученика (#/login, #/me). */
-import { itogDates } from "./itog-data.js?v=land203";
-import { bz, bzDayStart } from "./tz.js?v=land203";
+import { itogDates } from "./itog-data.js?v=land204";
+import { bz, bzDayStart } from "./tz.js?v=land204";
 import { escapeHtml, themeSwitchHtml } from "./ui.js";
-import { isPseudoEmail, loginOf, loginToEmail } from "./pseudo.js?v=land203";
-import { mountTg, tgSlotHtml } from "./telegram.js?v=land203";
-import { movedHtml, myNextLessons } from "./calendar.js?v=land203";
-import { GRADES, SUBJECTS, TRACK_TITLE, courseLabel, currentTrack, setTrack, subjectsOf, tracksOf } from "./track.js?v=land203";
+import { isPseudoEmail, loginOf, loginToEmail } from "./pseudo.js?v=land204";
+import { mountTg, tgSlotHtml } from "./telegram.js?v=land204";
+import { movedHtml, myNextLessons } from "./calendar.js?v=land204";
+import { GRADES, SUBJECTS, TRACK_TITLE, courseLabel, currentTrack, setTrack, subjectsOf, tracksOf } from "./track.js?v=land204";
 import {
   badges, badgesHtml, bindSelfExam, examCodeOf, heroHtml, howPointsHtml, loadDashboard, mountDaily, selfExamHtml,
-} from "./dashboard.js?v=land203";
-import { checkedHomeHtml, workTaskHref } from "./work-view.js?v=land203";
+} from "./dashboard.js?v=land204";
+import { checkedHomeHtml, workTaskHref } from "./work-view.js?v=land204";
 import {
   accessState,
   currentProfile,
@@ -221,6 +221,7 @@ function selfHtml(dash, code, p) {
     code === "oge-rus" && ["#/trainer/osnova", "Рентген предложения", ladderSub("osnova", "научись видеть основу")],
     code === "oge-rus" && ["#/trainer/odnosostavnye", "Кто это сделал?", ladderSub("odnosostavnye", "односоставные предложения")],
     code === "oge-rus" && ["#/trainer/prilozheniya", "Второе имя", ladderSub("prilozheniya", "приложения и знаки при них")],
+    code === "oge-rus" && ["#/trainer/skhemy", "Чертёж предложения", ladderSub("skhemy", "схемы сложных предложений")],
     dash && ["#/me/daily", "Тренировка дня", dash.todayCorrect >= DAILY_GOAL_HOME ? "цель выполнена" : `${dash.todayCorrect} из ${DAILY_GOAL_HOME}`],
     ["#/me/profile#mistakes", "Тетрадь ошибок", dash?.mistakes?.length ? `${dash.mistakes.length} ${plural(dash.mistakes.length, "задание", "задания", "заданий")}` : "ошибок нет"],
     ["#/me/profile#self-exam", "Пробный экзамен", "по таймеру"],
@@ -423,7 +424,7 @@ export async function mountMe(root) {
   // Все запросы кабинета — одной волной.
   const [dash, lessonsHtml, stats, mistakes, works, myGroups] = await Promise.all([
     state === "student" ? loadDashboard().catch(() => null) : null,
-    import("./lessons.js?v=land203")
+    import("./lessons.js?v=land204")
       .then((m) => (isProfile ? m.myLessonsHtml() : m.myHomeData().then((d) => ({ ...d, fmtDue: m.fmtDue }))))
       .catch(() => (isProfile ? "" : null)),
     isProfile ? supa.from("task_stats").select("*").eq("student_id", user.id) : { data: [] },
@@ -501,7 +502,7 @@ export async function mountMe(root) {
     setHwBadge(home.hw.length + (dash?.works || []).filter((w) => (w.status === "graded" || w.status === "returned") && !w.seen_at).length);
     if (student) mountSchedule(host, home, groupNames);
     if (student && subjectsOf(p).lit)
-      import("./reading-list.js?v=land203")
+      import("./reading-list.js?v=land204")
         .then((m) => m.mountHomeCard(host.querySelector("#me-reading"), p))
         .catch((e) => console.warn(e));
     host.querySelectorAll("[data-guide-close]").forEach((b) =>

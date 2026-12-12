@@ -1,4 +1,4 @@
-/* Тренажёры-лестницы: «Рентген предложения» (#/trainer/osnova), «Кто это сделал?» (#/trainer/odnosostavnye), «Второе имя» (#/trainer/prilozheniya).
+/* Тренажёры-лестницы: «Рентген предложения» (#/trainer/osnova), «Кто это сделал?» (#/trainer/odnosostavnye), «Второе имя» (#/trainer/prilozheniya), «Чертёж предложения» (#/trainer/skhemy).
    Знаки — школьные: подлежащее подчёркнуто одной чертой, сказуемое — двумя. Цвет их только дублирует. */
 #trainer-root { --os-s: var(--accent); --os-p: var(--forest); --os-s-bg: var(--accent-soft); --os-p-bg: var(--ok-bg); }
 
@@ -200,6 +200,50 @@
 .os-pair b { color: var(--os-x); }
 .is-rules .os-opt strong { font-weight: 600; line-height: 1.4; }
 
+/* ---------- «Чертёж предложения»: скобки, обороты, схемы ---------- */
+#trainer-root { --sk-main: var(--accent); --sk-sub: var(--forest); --sk-part: #8a5a10; --sk-dee: #2d5f95; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #trainer-root { --sk-part: #e2b566; --sk-dee: #93bdea; } }
+[data-theme="dark"] #trainer-root { --sk-part: #e2b566; --sk-dee: #93bdea; }
+.t-main { --t: var(--sk-main); } .t-sub { --t: var(--sk-sub); } .t-part { --t: var(--sk-part); } .t-dee { --t: var(--sk-dee); } .t-none { --t: var(--ink-soft); }
+.sk-scheme { font-family: var(--serif); font-size: 1.3rem; line-height: 1.7; font-weight: 600; color: var(--ink); overflow-wrap: normal; }
+.sk-n { color: var(--ink-soft); white-space: nowrap; }
+.sk-n:has(.sk-n) { white-space: normal; }
+.sk-n > b, .sk-b { color: var(--t); font-weight: 700; }
+.sk-n > i { display: inline-block; width: 1.5em; }
+.sk-n svg, .os-brush svg { width: 2em; height: .5em; fill: none; stroke: var(--t); stroke-width: 2; vertical-align: .12em; margin: 0 .12em; overflow: visible; }
+.t-none.sk-n { display: inline-block; min-width: 2.2em; text-align: center; border: 1.5px dashed var(--line); border-radius: 8px; line-height: 1.4; }
+.sk-sign { color: var(--ink); font-weight: 700; margin-right: .16em; }
+.sk-w, .os-w.is-conj { font-style: italic; }
+.sk-w { color: var(--ink); }
+.sk-card { margin: 0 0 14px; padding: 12px 18px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; text-align: center; }
+.sk-card.is-big { padding: 24px 18px; }
+.sk-card.is-big .sk-scheme { font-size: clamp(1.4rem, 1.1rem + 1.6vw, 2rem); }
+.sk-truth { font-size: clamp(1.2rem, 1rem + 1vw, 1.6rem); }
+.sk-truth .os-w, .sk-chunks .os-w { padding-inline: 0; }
+.sk-truth .os-w::after { left: 0; right: 0; }
+.os-step-demo .sk-b, .os-hero-x .sk-b { font-family: var(--sans); font-weight: 500; }
+.os-hero-x .os-w, .os-step-demo .os-w { padding-inline: 1px; }
+.sk-q { display: inline-grid; place-items: center; width: 1.3em; height: 1.3em; line-height: 1; font: 700 .8em/1 var(--sans); border: 2px dashed var(--sk-main); border-radius: 8px; color: var(--sk-main); vertical-align: .05em; }
+.os-gap.sk-cut { padding: 0; }
+.sk-cut::before { inset: 4px 7px; }
+.sk-cut.is-on::before { inset: 0 45%; border: 0; border-radius: 3px; background: var(--sk-main); }
+.sk-chunk { display: inline; font: inherit; color: inherit; text-align: left; padding: .16em .3em; margin: 0; border: 0; border-radius: 8px; background: var(--paper-deep); box-decoration-break: clone; -webkit-box-decoration-break: clone; cursor: pointer; transition: background .15s, color .15s; touch-action: manipulation; }
+.sk-chunk.t-main, .sk-chunk.t-sub, .sk-chunk.t-part, .sk-chunk.t-dee { color: var(--t); background: color-mix(in srgb, var(--t) 15%, transparent); box-shadow: inset 0 -2px var(--t); }
+.sk-chunk:hover { background: color-mix(in srgb, var(--t, var(--ink-soft)) 22%, transparent); }
+.sk-link { font-style: italic; }
+.sk-brushes .os-brush { color: var(--ink); min-width: 0; }
+.sk-brushes strong { display: block; color: var(--t); font-family: var(--serif); font-size: 1.2rem; line-height: 1.3; }
+.sk-brushes small { display: block; font-size: .8rem; font-weight: 500; color: var(--ink-soft); line-height: 1.2; }
+.sk-brushes .os-brush[aria-pressed="true"] { border-color: var(--t); background: color-mix(in srgb, var(--t) 14%, var(--surface)); }
+.is-sentences .os-opts { grid-template-columns: 1fr; }
+.is-sentences .os-opt strong { font-family: var(--serif); font-size: 1.15rem; font-weight: 500; line-height: 1.45; }
+.sk-miss { color: var(--ink-soft); }
+.sk-miss .sk-scheme { font-size: 1.1rem; }
+.sk-legend { list-style: none; margin: 14px 0 0; padding: 0; border-top: 1px solid var(--line); }
+.sk-legend li { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 16px; align-items: center; margin: 0; padding: 10px 4px; border-bottom: 1px solid var(--line); }
+.sk-legend .sk-scheme { text-align: center; }
+.sk-legend strong { display: block; }
+
 /* ---------- Приём, итог ---------- */
 .os-intro h1, .os-fin h1 { margin: 4px 0; }
 .os-intro-demo { margin: 22px 0 14px; }
@@ -235,6 +279,8 @@ body.is-osnova .site-footer, body.is-osnova .lh-btn { display: none; }
   .os-opt { min-height: 58px; }
   .os-opt kbd { display: none; }
   .os-out .btn, .os-fin-btns .btn { width: 100%; text-align: center; }
+  .sk-brushes:has(> :nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; }
+  .sk-legend li { grid-template-columns: 92px minmax(0, 1fr); gap: 12px; }
   .os-cast { gap: 6px; }
   .os-who { min-height: 50px; padding: 5px 4px; }
   .os-who small { font-size: .74rem; }

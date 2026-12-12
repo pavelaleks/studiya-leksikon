@@ -1,6 +1,6 @@
 import { escapeHtml } from "./ui.js";
 import { mark } from "./markup.js";
-import { markEgeDone } from "./progress.js?v=land203";
+import { markEgeDone } from "./progress.js?v=land204";
 
 const VOWELS = "аеёиоуыэюя";
 
