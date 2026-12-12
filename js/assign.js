@@ -5,13 +5,14 @@
  * #/cabinet/assign?add=<task id> — сразу положить задание в корзину (кнопка «Назначить» в банке).
  */
 import { escapeHtml } from "./ui.js";
-import { fromBzInput } from "./tz.js?v=land204";
+import { fromBzInput } from "./tz.js?v=land205";
 import { humanError, supa } from "./supa.js";
-import { taskHref } from "./account.js?v=land204";
-import { SOURCES } from "./teacher.js?v=land204";
+import { taskHref } from "./account.js?v=land205";
+import { SOURCES } from "./teacher.js?v=land205";
 import {
   KIND, MODE_LABEL, TEACHER_CHECKED, bindDuePresets, bindPicker, duePresetsHtml, insertItems, pickedStudents, shortSource, snippet, targetPickerHtml,
-} from "./lessons.js?v=land204";
+  isTrainer, trainerLabel, trainerPickerHtml, trainerTasks,
+} from "./lessons.js?v=land205";
 
 const BASKET = "lx-assign-basket";
 const FIELDS = "id, source, bank_file, source_ref, task_no, topic, answer_mode, list_item, is_published, is_own, passage_id";
@@ -27,6 +28,7 @@ const saveBasket = (b) => sessionStorage.setItem(BASKET, JSON.stringify(b));
 
 /** «Лит. № 9 · А. П. Чехов «Вишнёвый сад» · № 1234» */
 function label(t) {
+  if (isTrainer(t)) return trainerLabel(t);
   const li = t.list_item || {};
   const who = [li.author, li.work ? `«${li.work}»` : ""].filter(Boolean).join(" ");
   return `${shortSource(t.source)}${t.task_no != null && t.source !== "itog" ? ` № ${t.task_no}` : ""}${who ? ` · ${who}` : ""}`;
@@ -41,7 +43,7 @@ async function search({ text, source, no, mode, own }) {
   const base = () => {
     let q = supa.from("tasks").select(FIELDS).order("source").order("task_no").order("position").limit(150);
     if (source) q = q.eq("source", source);
-    if (no) q = q.eq("task_no", Number(no));
+    if (no) q = q.eq("task_no", Number(no)).neq("source", "trainer"); // у тренажёров номер — это ступень
     if (own) q = q.eq("is_own", true);
     if (mode === "written") q = q.in("answer_mode", [...TEACHER_CHECKED]);
     if (mode === "short") q = q.not("answer_mode", "in", `(${[...TEACHER_CHECKED].join(",")})`);
@@ -98,6 +100,7 @@ export async function assignView(host, render) {
     supa.from("profiles").select("id, full_name, email").neq("role", "teacher").eq("status", "active").order("full_name"),
     supa.from("lessons").select("id, title, status, kind, created_at, groups(title)").neq("status", "done").eq("self_made", false).is("duration_minutes", null).order("created_at", { ascending: false }).limit(40),
   ]);
+  const trainers = await trainerTasks().catch(() => []);
   const srcOpts = Object.entries(SOURCES)
     .map(([k, v]) => `<option value="${k}">${escapeHtml(v.title)}</option>`)
     .join("");
@@ -122,6 +125,7 @@ export async function assignView(host, render) {
           <label class="t-inline"><input type="checkbox" name="own" ${saved.own ? "checked" : ""}/> только мои</label>
           <button class="btn" type="submit">Найти</button>
         </form>
+        <details class="card l-trainers" id="as-trainers"${basket.some((b) => b.mode === "trainer") ? " open" : ""}><summary><strong>Тренажёры</strong> <span class="muted">выбрать ступень</span></summary>${trainerPickerHtml(trainers, new Set(basket.map((b) => b.id)))}</details>
         <div id="as-results"><p class="muted">Введите запрос или выберите экзамен и номер.</p></div>
       </section>
       <aside class="card as-basket" id="as-basket"></aside>
@@ -163,7 +167,7 @@ export async function assignView(host, render) {
         .map(
           (t) => `<div class="lit-item${inBasket(t.id) ? " is-picked" : ""}">
             <span class="lit-item-body">
-              <strong>${escapeHtml(label(t))} · <a href="${taskHref(t)}" target="_blank" rel="noopener">№ ${escapeHtml(String(t.source_ref))}</a>${t.is_published ? "" : ' <span class="chip">черновик</span>'}</strong>
+              <strong>${escapeHtml(label(t))} · <a href="${taskHref(t)}" target="_blank" rel="noopener">${isTrainer(t) ? "открыть" : `№ ${escapeHtml(String(t.source_ref))}`}</a>${t.is_published || isTrainer(t) ? "" : ' <span class="chip">черновик</span>'}</strong>
               <span>${escapeHtml(snippet(t, 260))}</span>
               <span class="muted">${escapeHtml(MODE_LABEL[t.answer_mode] || t.answer_mode)}${TEACHER_CHECKED.has(t.answer_mode) ? " · проверяете вы" : " · проверяет сайт"}</span>
             </span>
@@ -189,7 +193,18 @@ export async function assignView(host, render) {
     );
   };
 
+  host.querySelectorAll("#as-trainers [data-trainer]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const t = trainers.find((x) => x.id === Number(b.dataset.trainer));
+      basket = inBasket(t.id) ? basket.filter((x) => x.id !== t.id) : [...basket, { id: t.id, label: label(t), mode: t.answer_mode, ref: t.source_ref, href: taskHref(t) }];
+      saveBasket(basket);
+      drawBasket();
+      if (found.length) drawResults();
+    })
+  );
+
   const drawBasket = () => {
+    host.querySelectorAll("#as-trainers [data-trainer]").forEach((b) => b.setAttribute("aria-pressed", String(inBasket(Number(b.dataset.trainer)))));
     if (!basket.length) {
       basketBox.innerHTML = `<h2 class="me-label">Выбрано: 0</h2><p class="muted">Нажмите «+ Выбрать» у задания — оно появится здесь.</p>`;
       return;
@@ -198,7 +213,7 @@ export async function assignView(host, render) {
     basketBox.innerHTML = `
       <h2 class="me-label">Выбрано: ${basket.length}${written ? ` · письменных ${written}` : ""}</h2>
       <ol class="as-picked">${basket
-        .map((b) => `<li><a href="${b.href}" target="_blank" rel="noopener">${escapeHtml(b.label)} · № ${escapeHtml(String(b.ref))}</a> <button type="button" class="linklike" data-drop="${b.id}" aria-label="Убрать">убрать</button></li>`)
+        .map((b) => `<li><a href="${b.href}" target="_blank" rel="noopener">${escapeHtml(b.label)}${b.mode === "trainer" ? "" : ` · № ${escapeHtml(String(b.ref))}`}</a> <button type="button" class="linklike" data-drop="${b.id}" aria-label="Убрать">убрать</button></li>`)
         .join("")}</ol>
       <form id="as-assign" class="stack">
         <fieldset class="as-where"><legend class="l-label">Куда</legend>
@@ -285,6 +300,8 @@ export async function assignView(host, render) {
       let start = 0;
       if (f.get("where") === "old") {
         lessonId = f.get("lesson_id");
+        if (basket.some((b) => b.mode === "trainer") && lessons.find((l) => l.id === lessonId)?.kind !== "lesson")
+          throw new Error("Тренажёр можно добавить только в обычное занятие, не в контрольную и не в письменную работу.");
         const { data: its } = await supa.from("lesson_items").select("task_id, position").eq("lesson_id", lessonId);
         start = Math.max(0, ...(its || []).map((i) => i.position || 0));
         const had = new Set((its || []).map((i) => i.task_id));

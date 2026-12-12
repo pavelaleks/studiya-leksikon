@@ -1,21 +1,21 @@
 /** Кабинет преподавателя: #/cabinet/... */
-import { bzDayStart } from "./tz.js?v=land204";
-import { installRealNames, loadRealNames, realNameOf, saveRealName, toggleHtml } from "./realnames.js?v=land204";
+import { bzDayStart } from "./tz.js?v=land205";
+import { installRealNames, loadRealNames, realNameOf, saveRealName, toggleHtml } from "./realnames.js?v=land205";
 import { BASE } from "./config.js";
-import { GRADES, SUBJECTS, courseLabel } from "./track.js?v=land204";
+import { GRADES, SUBJECTS, courseLabel } from "./track.js?v=land205";
 import { escapeHtml, themeSwitchHtml } from "./ui.js";
-import { taskHref } from "./account.js?v=land204";
+import { taskHref } from "./account.js?v=land205";
 import { clearBankCache, currentUser, humanError, isTeacher, resetPassword, signIn, signedFileUrl, supa } from "./supa.js";
-import { lessonEditView, lessonsListView } from "./lessons.js?v=land204";
-import { readingView } from "./teacher-reading.js?v=land204";
-import { optionsOf } from "./practice.js?v=land204";
-import { convertStudent, createEnterLink, createStudent, enterUrl, isPseudoEmail, isTakenPseudonym, loginOf, newPassword, newPseudonym, resetStudentPassword, suggestPseudonyms, takenPseudonyms } from "./pseudo.js?v=land204";
-import { mountTg, tgSlotHtml } from "./telegram.js?v=land204";
-import { overdueWorks, scheduleTodayMount, todayTopMount, usualSlots, weekView } from "./calendar.js?v=land204";
-import { MARKS, RUBRICS } from "./rubrics.js?v=land204";
+import { lessonEditView, lessonsListView } from "./lessons.js?v=land205";
+import { readingView } from "./teacher-reading.js?v=land205";
+import { optionsOf } from "./practice.js?v=land205";
+import { convertStudent, createEnterLink, createStudent, enterUrl, isPseudoEmail, isTakenPseudonym, loginOf, newPassword, newPseudonym, resetStudentPassword, suggestPseudonyms, takenPseudonyms } from "./pseudo.js?v=land205";
+import { mountTg, tgSlotHtml } from "./telegram.js?v=land205";
+import { overdueWorks, scheduleTodayMount, todayTopMount, usualSlots, weekView } from "./calendar.js?v=land205";
+import { MARKS, RUBRICS } from "./rubrics.js?v=land205";
 import {
   countMarks, countWords, criteriaFormHtml, markedTextHtml, marksListHtml, openPhotoEditor, readCriteria, renderPhoto, rubricFor, textPageBlob,
-} from "./review.js?v=land204";
+} from "./review.js?v=land205";
 
 /* ------------------------------------------------------------------ */
 /* Справочники                                                          */
@@ -309,12 +309,12 @@ export async function mountTeacher(root, parts) {
     if (tab === "students") return await studentsView(host, render);
     if (tab === "student" && arg === "report") {
       render(`<div id="t-report"></div>`);
-      const pg = await import("./progress-charts.js?v=land204");
+      const pg = await import("./progress-charts.js?v=land205");
       return await pg.mountReport(host.querySelector("#t-report"), sub, { back: `#/cabinet/student/${sub}`, base: `#/cabinet/student/${sub}/report` });
     }
     if (tab === "student" && arg === "reading") {
       render(`<div id="t-reading-list"></div>`);
-      const rl = await import("./reading-list.js?v=land204");
+      const rl = await import("./reading-list.js?v=land205");
       return await rl.mountReadingList(host.querySelector("#t-reading-list"), {
         studentId: sub,
         exam: parts[3] || null,
@@ -333,7 +333,7 @@ export async function mountTeacher(root, parts) {
         <section class="me-section" id="t-exam-dates"><h2>Даты экзаменов по литературе</h2><p class="muted">Загружаем…</p></section>
         <section class="me-section"><h2>Оформление</h2>${themeSwitchHtml()}</section>`);
       mountTg(host, "teacher");
-      const rl = await import("./reading-list.js?v=land204");
+      const rl = await import("./reading-list.js?v=land205");
       const box = host.querySelector("#t-exam-dates");
       const dates = await rl.examDates();
       box.innerHTML = `<h2>Даты экзаменов по литературе</h2>
@@ -355,7 +355,7 @@ export async function mountTeacher(root, parts) {
       return;
     }
     if (tab === "assign") {
-      const m = await import("./assign.js?v=land204");
+      const m = await import("./assign.js?v=land205");
       return await m.assignView(host, render);
     }
     if (tab === "bank") {
@@ -459,7 +459,7 @@ async function todayView(host, render) {
   const solvers = new Set(att.map((a) => a.student_id)).size;
   const q = queue.data || [];
   const name = (p) => escapeHtml(p?.full_name || p?.email || "ученик");
-  const shortSrc = (src) => ({ "ege-rus": "ЕГЭ", "oge-rus": "ОГЭ", "vpr-rus": "ВПР", "ege-lit": "Лит.", "oge-lit": "ОГЭ лит.", itog: "Итог. соч." }[src] || "");
+  const shortSrc = (src) => ({ "ege-rus": "ЕГЭ", "oge-rus": "ОГЭ", "vpr-rus": "ВПР", "ege-lit": "Лит.", "oge-lit": "ОГЭ лит.", itog: "Итог. соч.", trainer: "Тренажёр" }[src] || "");
   const row = (href, title, sub, extra = "") => `
     <a class="tt-row" href="${href}">
       <span class="tt-body"><strong>${title}</strong><span class="muted">${sub}</span></span>
@@ -1351,7 +1351,7 @@ async function studentView(host, render, id) {
     supa.from("task_stats").select("*").eq("student_id", id),
     supa
       .from("attempts")
-      .select("answer, is_correct, created_at, seconds, tasks(source, bank_file, source_ref, task_no)")
+      .select("answer, is_correct, created_at, seconds, tasks(source, bank_file, source_ref, task_no, topic)")
       .eq("student_id", id)
       .order("created_at", { ascending: false })
       .limit(80),
@@ -1383,7 +1383,7 @@ async function studentView(host, render, id) {
   const attemptRows = (attempts || [])
     .map(
       (a) =>
-        `<tr class="${a.is_correct ? "t-ok" : "t-bad"}"><td>${fmtDateTime(a.created_at)}</td><td><a href="${taskHref(a.tasks)}">${escapeHtml(SOURCES[a.tasks?.source]?.title || "")} № ${a.tasks?.task_no} · ${escapeHtml(String(a.tasks?.source_ref))}</a></td><td>${escapeHtml(a.answer)}</td><td>${a.is_correct ? "верно" : "неверно"}</td><td>${a.seconds ? `${a.seconds} с` : ""}</td></tr>`
+        `<tr class="${a.is_correct ? "t-ok" : "t-bad"}"><td>${fmtDateTime(a.created_at)}</td><td><a href="${taskHref(a.tasks)}">${a.tasks?.source === "trainer" ? `${escapeHtml(a.tasks.topic || "Тренажёр")}, ступень ${a.tasks.task_no}` : `${escapeHtml(SOURCES[a.tasks?.source]?.title || "")} № ${a.tasks?.task_no} · ${escapeHtml(String(a.tasks?.source_ref))}`}</a></td><td>${escapeHtml(a.answer)}</td><td>${a.is_correct ? "верно" : "неверно"}</td><td>${a.seconds ? `${a.seconds} с` : ""}</td></tr>`
     )
     .join("");
   const workRows = (works || [])

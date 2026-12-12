@@ -3,18 +3,18 @@
  *  Преподаватель: #/cabinet/lessons — список и создание; #/cabinet/lesson/:id — конструктор и живая таблица.
  *  Ученик: #/lesson/:id — задания урока; #/lesson/:id/:item — одно задание с проверкой по правилам урока.
  */
-import { bz, bzDayStart, fromBz, fromBzInput, toBzInput } from "./tz.js?v=land204";
+import { bz, bzDayStart, fromBz, fromBzInput, toBzInput } from "./tz.js?v=land205";
 import { BASE } from "./config.js";
 import { escapeHtml } from "./ui.js";
-import { loadRealNames, realNameOf, realNamesShown } from "./realnames.js?v=land204";
-import { taskHref } from "./account.js?v=land204";
-import { bindCheck, bindWritten, checkBlockHtml, writtenBlockHtml } from "./practice.js?v=land204";
-import { SOURCES, bankFiles } from "./teacher.js?v=land204";
+import { loadRealNames, realNameOf, realNamesShown } from "./realnames.js?v=land205";
+import { taskHref } from "./account.js?v=land205";
+import { bindCheck, bindWritten, checkBlockHtml, writtenBlockHtml } from "./practice.js?v=land205";
+import { SOURCES, bankFiles } from "./teacher.js?v=land205";
 import { currentUser, humanError, showSolution, supa } from "./supa.js";
-import { nextLessonFor } from "./calendar.js?v=land204";
+import { nextLessonFor } from "./calendar.js?v=land205";
 import {
   EXAMS, alternativeTask, bindIntro, bindTimer, composeVariant, durationText, examState, finishExam, introHtml, resultsHtml, timerHtml,
-} from "./exams.js?v=land204";
+} from "./exams.js?v=land205";
 
 export const KIND = { classwork: "в классе", homework: "домашнее", test: "контрольная" };
 export const REVEAL = {
@@ -35,13 +35,70 @@ export const MODE_LABEL = {
   "lit-match": "Соответствие: цифры по порядку",
   open: "Развёрнутый ответ",
   essay: "Сочинение",
+  trainer: "Тренажёр",
 };
 
 const fmtDT = (d) => (d ? new Date(d).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" }) : "");
 // Поля даты и времени — по барнаульскому времени (tz.js), где бы ни был преподаватель.
 const toLocalInput = toBzInput;
 const fromLocalInput = fromBzInput;
-export const shortSource = (s) => ({ "ege-rus": "ЕГЭ", "oge-rus": "ОГЭ", "vpr-rus": "ВПР", "ege-lit": "Лит.", "oge-lit": "ОГЭ лит.", itog: "Итог. соч." }[s] || s);
+export const shortSource = (s) => ({ "ege-rus": "ЕГЭ", "oge-rus": "ОГЭ", "vpr-rus": "ВПР", "ege-lit": "Лит.", "oge-lit": "ОГЭ лит.", itog: "Итог. соч.", trainer: "Тренажёр" }[s] || s);
+
+/* ---------- Ступени тренажёров как задания (source 'trainer', миграция 0038) ---------- */
+
+export const isTrainer = (t) => t?.source === "trainer";
+/** «Тренажёр «Чертёж предложения», ступень 3» */
+export const trainerLabel = (t) => `Тренажёр «${t.topic || t.list_item?.trainer || ""}», ступень ${t.task_no}`;
+
+export async function trainerTasks() {
+  const { data, error } = await supa
+    .from("tasks")
+    .select("id, source, bank_file, source_ref, task_no, topic, answer_mode, list_item, is_published")
+    .eq("source", "trainer")
+    .order("position");
+  if (error) throw humanError(error);
+  return data || [];
+}
+
+/** Ступени всех тренажёров кнопками; picked — Set выбранных id. */
+export function trainerPickerHtml(tasks, picked = new Set()) {
+  const by = new Map();
+  tasks.forEach((t) => by.set(t.bank_file, [...(by.get(t.bank_file) || []), t]));
+  return `<div class="tr-pick">${[...by.entries()]
+    .map(
+      ([slug, list]) => `<fieldset><legend><a href="#/trainer/${slug}" target="_blank" rel="noopener">${escapeHtml(list[0].topic)}</a></legend>
+        <div class="tr-levels">${list
+          .map(
+            (t) => `<button type="button" class="tr-level" data-trainer="${t.id}" aria-pressed="${picked.has(t.id)}">
+              <b>${t.task_no}</b><span>${escapeHtml(snippet(t, 90))}</span></button>`
+          )
+          .join("")}</div></fieldset>`
+    )
+    .join("")}</div>`;
+}
+
+/** Раунды тренажёров по заданиям занятия: видно и неудачные попытки, которых нет в attempts. */
+async function trainerRuns(items, studentId = null) {
+  const list = items.filter((i) => isTrainer(i.tasks));
+  if (!list.length) return [];
+  let q = supa
+    .from("trainer_runs")
+    .select("student_id, trainer, level, correct, total, created_at")
+    .in("trainer", [...new Set(list.map((i) => i.tasks.bank_file))])
+    .gte("created_at", list.map((i) => i.added_at).sort()[0])
+    .order("created_at", { ascending: false })
+    .limit(5000);
+  if (studentId) q = q.eq("student_id", studentId);
+  return (await q).data || [];
+}
+/** Раунды ученика по ступени, назначенной этим заданием: { n, best } или null. */
+function trainerProgress(runs, it, studentId) {
+  const own = runs.filter(
+    (r) => r.student_id === studentId && r.trainer === it.tasks.bank_file && r.level === it.tasks.task_no && Date.parse(r.created_at) >= Date.parse(it.added_at)
+  );
+  if (!own.length) return null;
+  return { n: own.length, best: own.reduce((a, b) => (b.correct / b.total > a.correct / a.total ? b : a)) };
+}
 
 export function snippet(task, n = 110) {
   const t = String(task?.list_item?.questionText || task?.data?.questionText || "").replace(/\s+/g, " ").trim();
@@ -333,9 +390,10 @@ export async function insertItems(lessonId, tasks, opts, startPos = 0) {
     lesson_id: lessonId,
     task_id: t.id,
     position: ++pos,
-    kind: opts.kind,
+    // у тренажёра результат виден сразу, «контрольной» он быть не может
+    kind: t.answer_mode === "trainer" && opts.kind === "test" ? "homework" : opts.kind,
     reveal: TEACHER_CHECKED.has(t.answer_mode) ? "after_review" : opts.kind === "test" ? "after_due" : opts.reveal,
-    attempts_limit: opts.kind === "test" || TEACHER_CHECKED.has(t.answer_mode) ? null : opts.attempts,
+    attempts_limit: opts.kind === "test" || t.answer_mode === "trainer" || TEACHER_CHECKED.has(t.answer_mode) ? null : opts.attempts,
     due_at: opts.due || null,
     hidden: Boolean(opts.hidden),
   }));
@@ -981,12 +1039,13 @@ async function loadLesson(id) {
 
 async function loadBoard(items) {
   const ids = items.map((i) => i.id);
-  if (!ids.length) return { attempts: [], works: [] };
-  const [a, w] = await Promise.all([
+  if (!ids.length) return { attempts: [], works: [], runs: [] };
+  const [a, w, runs] = await Promise.all([
     supa.from("attempts").select("student_id, item_id, is_correct, answer, created_at").in("item_id", ids).order("created_at"),
     supa.from("written_works").select("id, student_id, item_id, status, score, max_score, submitted_at").in("item_id", ids),
+    trainerRuns(items),
   ]);
-  return { attempts: a.data || [], works: w.data || [] };
+  return { attempts: a.data || [], works: w.data || [], runs };
 }
 
 function sessionCell(lesson, sessions, st) {
@@ -1000,12 +1059,12 @@ function sessionCell(lesson, sessions, st) {
   return `<td class="b-work b-submitted">идёт · ${left} мин</td>`;
 }
 
-function boardHtml({ lesson, items, students, sessions }, { attempts, works }) {
+function boardHtml({ lesson, items, students, sessions }, { attempts, works, runs = [] }) {
   if (!items.length) return `<p class="muted">Добавьте задания — здесь появится таблица ответов.</p>`;
   if (!students.length) return `<p class="muted">Работа пока никому не назначена.</p>`;
   const timed = Boolean(lesson.duration_minutes);
   const head = items
-    .map((it, i) => `<th title="${escapeHtml(snippet(it.tasks, 200))}">${lesson.kind === "exam" ? it.tasks?.task_no ?? i + 1 : i + 1}${it.hidden ? "<small> скр.</small>" : ""}</th>`)
+    .map((it, i) => `<th title="${escapeHtml(isTrainer(it.tasks) ? `${trainerLabel(it.tasks)}. ${snippet(it.tasks, 200)}` : snippet(it.tasks, 200))}">${lesson.kind === "exam" ? it.tasks?.task_no ?? i + 1 : i + 1}${it.hidden ? "<small> скр.</small>" : ""}</th>`)
     .join("");
   const lastOnly = (it) => it.kind === "test";
   const mine = (st, it) => attempts.filter((x) => x.student_id === st.id && x.item_id === it.id);
@@ -1023,6 +1082,13 @@ function boardHtml({ lesson, items, students, sessions }, { attempts, works }) {
       return `<td class="b-work b-${w.status}" title="${when ? `сдано ${escapeHtml(when)}` : ""}${late ? " — после срока" : ""}"><a href="#/cabinet/works/${w.id}">${txt}</a>${late ? '<small class="b-late">поздно</small>' : ""}</td>`;
     }
     const list = mine(st, it);
+    if (isTrainer(it.tasks)) {
+      const p = trainerProgress(runs, it, st.id);
+      const ok = isOk(st, it);
+      if (!p) return ok ? `<td class="b-ok" title="${escapeHtml(list.at(-1).answer)}">✓</td>` : `<td class="b-empty">·</td>`;
+      const rounds = `лучший раунд ${p.best.correct} из ${p.best.total}, раундов: ${p.n}`;
+      return `<td class="${ok ? "b-ok" : "b-bad"}" title="${ok ? "ступень пройдена" : "ступень пока не пройдена"}: ${rounds}">${p.best.correct}/${p.best.total}${p.n > 1 ? `<small>${p.n}</small>` : ""}</td>`;
+    }
     if (!list.length) return `<td class="b-empty">·</td>`;
     const ok = isOk(st, it);
     const title = list.map((x) => `${x.answer}${x.is_correct ? " ✓" : " ✗"}`).join(", ");
@@ -1044,7 +1110,7 @@ function boardHtml({ lesson, items, students, sessions }, { attempts, works }) {
         const n = new Set(works.filter((w) => w.item_id === it.id && w.status !== "draft").map((w) => w.student_id)).size;
         return `<td>${n}</td>`;
       }
-      const tried = students.filter((st) => mine(st, it).length).length;
+      const tried = students.filter((st) => mine(st, it).length || (isTrainer(it.tasks) && trainerProgress(runs, it, st.id))).length;
       const ok = students.filter((st) => isOk(st, it)).length;
       return `<td title="решили / отвечали">${ok}/${tried}</td>`;
     })
@@ -1055,7 +1121,7 @@ function boardHtml({ lesson, items, students, sessions }, { attempts, works }) {
       <tbody>${rows}</tbody>
       <tfoot><tr><th>Решили</th>${timed ? "<td></td>" : ""}${foot}<td></td></tr></tfoot>
     </table></div>
-    <p class="muted">${lesson.kind === "written" ? "«сдано» — ждёт проверки (нажмите, чтобы проверить), число — поставленный балл, «дораб.» — вернули на доработку, «поздно» — сдано после срока, · — ещё не сдал. Таблица обновляется сама.</p>" : `${lesson.kind === "lesson" ? "✓ — решено (маленькая цифра — сколько было попыток), ✗ — пока неверно" : "✓ / ✗ — последний сохранённый ответ ученика (ученик результат пока не видит, если вы его не открыли)"}, · — не отвечал. Наведите на клетку, чтобы увидеть ответы. Таблица обновляется сама.</p>`}`;
+    <p class="muted">${lesson.kind === "written" ? "«сдано» — ждёт проверки (нажмите, чтобы проверить), число — поставленный балл, «дораб.» — вернули на доработку, «поздно» — сдано после срока, · — ещё не сдал. Таблица обновляется сама.</p>" : `${lesson.kind === "lesson" ? "✓ — решено (маленькая цифра — сколько было попыток), ✗ — пока неверно" : "✓ / ✗ — последний сохранённый ответ ученика (ученик результат пока не видит, если вы его не открыли)"}, · — не отвечал. Наведите на клетку, чтобы увидеть ответы.${items.some((i) => isTrainer(i.tasks)) ? " У тренажёра в клетке лучший раунд: 8/10 — верно с первого раза; зелёная, когда ступень пройдена (от 70 %)." : ""} Таблица обновляется сама.</p>`}`;
 }
 
 function itemsTableHtml(items, lesson) {
@@ -1072,12 +1138,16 @@ function itemsTableHtml(items, lesson) {
           (it, i) => `
         <tr data-id="${it.id}" class="${it.hidden ? "l-hidden" : ""}">
           <td>${i + 1}</td>
-          <td><a href="${taskHref(it.tasks)}" target="_blank">${shortSource(it.tasks?.source)} № ${it.tasks?.task_no ?? ""} · ${escapeHtml(String(it.tasks?.source_ref || ""))}</a>
-              ${it.tasks?.is_published ? "" : ' <span class="badge">не в банке</span>'}
+          <td><a href="${taskHref(it.tasks)}" target="_blank">${isTrainer(it.tasks) ? escapeHtml(trainerLabel(it.tasks)) : `${shortSource(it.tasks?.source)} № ${it.tasks?.task_no ?? ""} · ${escapeHtml(String(it.tasks?.source_ref || ""))}`}</a>
+              ${it.tasks?.is_published || isTrainer(it.tasks) ? "" : ' <span class="badge">не в банке</span>'}
               <br><small class="muted">${escapeHtml(snippet(it.tasks))}</small></td>
           ${
             isWork
               ? ""
+              : isTrainer(it.tasks)
+              ? `<td>${sel("kind", { classwork: KIND.classwork, homework: KIND.homework }, it.kind)}</td>
+          <td class="muted" colspan="2">зачтётся от 70 % верных</td>
+          <td><input type="datetime-local" data-f="due_at" value="${toLocalInput(it.due_at)}" /></td>`
               : `<td>${sel("kind", KIND, it.kind)}</td>
           <td>${sel("reveal", REVEAL, it.reveal)}${it.revealed ? '<br><small class="t-okc">открыт</small>' : ""}</td>
           <td><input type="number" min="1" max="20" data-f="attempts_limit" value="${it.attempts_limit ?? ""}" placeholder="∞" style="width:64px" /></td>
@@ -1089,7 +1159,7 @@ function itemsTableHtml(items, lesson) {
             <button class="btn secondary" data-act="down" title="Ниже">↓</button>
             ${lesson.kind === "exam" ? `<button class="btn secondary" data-act="replace" title="Другое задание этого номера">Заменить</button>` : ""}
             ${isWritten ? `<button class="btn secondary" data-act="replace" title="Другой текст с тем же заданием, который эти ученики ещё не писали">Другой текст</button>` : ""}
-            <button class="btn secondary" data-act="reveal" title="Открыть ученикам результат и разбор">${it.revealed ? "Закрыть разбор" : "Открыть разбор"}</button>
+            ${isTrainer(it.tasks) ? "" : `<button class="btn secondary" data-act="reveal" title="Открыть ученикам результат и разбор">${it.revealed ? "Закрыть разбор" : "Открыть разбор"}</button>`}
             <button class="btn secondary" data-act="remove" title="Убрать">✕</button>
           </td>
         </tr>`
@@ -1152,6 +1222,13 @@ async function addPanelHtml(lesson, defaults) {
         </form>
       </section>
     </div>
+    ${
+      isWork
+        ? ""
+        : `<details class="card l-trainers" id="l-trainers"><summary><strong>Тренажёры</strong> <span class="muted">назначить ступень</span></summary>
+      ${trainerPickerHtml(await trainerTasks().catch(() => []))}
+      <p class="actions"><button class="btn" type="button" id="l-trainers-add" disabled>Добавить выбранные ступени</button></p></details>`
+    }
     <div id="l-results"></div>`;
 }
 
@@ -1271,6 +1348,7 @@ export async function lessonEditView(host, render, id) {
   liveChannel = supa
     .channel(`lesson-${id}`)
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "attempts" }, bump)
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "trainer_runs" }, () => state.items.some((i) => isTrainer(i.tasks)) && bump({}))
     .on("postgres_changes", { event: "*", schema: "public", table: "written_works" }, bump)
     .on("postgres_changes", { event: "*", schema: "public", table: "exam_sessions" }, bump)
     .subscribe((status) => {
@@ -1425,6 +1503,19 @@ export async function lessonEditView(host, render, id) {
       alert(err.message);
     }
   };
+  // Ступени тренажёров
+  const trBox = host.querySelector("#l-trainers");
+  if (trBox) {
+    const addBtn = trBox.querySelector("#l-trainers-add");
+    const chosen = () => [...trBox.querySelectorAll('[data-trainer][aria-pressed="true"]')].map((b) => Number(b.dataset.trainer));
+    trBox.querySelectorAll("[data-trainer]").forEach((b) =>
+      b.addEventListener("click", () => {
+        b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true"));
+        addBtn.disabled = !chosen().length;
+      })
+    );
+    addBtn.addEventListener("click", () => addTasks(chosen().map((tid) => ({ id: tid, answer_mode: "trainer" }))));
+  }
   /** Кто из учеников этой работы уже решал задания: Map task_id → [{name, ok}]. */
   const workedMap = async (taskIds) => {
     const out = new Map();
@@ -1840,14 +1931,14 @@ async function loadMyLesson(id) {
   if (!lesson) return null;
   const { data: items } = await supa
     .from("lesson_items")
-    .select("id, position, kind, reveal, attempts_limit, due_at, revealed, task_id, tasks(id, source, bank_file, source_ref, task_no, topic, answer_mode, list_item, data, passage_id)")
+    .select("id, position, kind, reveal, attempts_limit, due_at, revealed, added_at, task_id, tasks(id, source, bank_file, source_ref, task_no, topic, answer_mode, list_item, data, passage_id)")
     .eq("lesson_id", id)
     .order("position")
     .order("added_at");
   return { lesson, items: items || [] };
 }
 
-function itemStatus(it, att, works, timed) {
+function itemStatus(it, att, works, timed, runs = []) {
   if (TEACHER_CHECKED.has(it.tasks?.answer_mode)) {
     const w = works.find((x) => x.item_id === it.id);
     if (!w) return ["", "не начато"];
@@ -1859,6 +1950,11 @@ function itemStatus(it, att, works, timed) {
     }[w.status];
   }
   const list = att.filter((a) => a.item_id === it.id);
+  if (isTrainer(it.tasks)) {
+    const p = trainerProgress(runs, it, currentUser()?.id);
+    if (list.some((a) => a.is_correct)) return ["is-ok", `ступень пройдена${p ? `: ${p.best.correct} из ${p.best.total}` : ""}`];
+    return p ? ["is-bad", `лучший раунд ${p.best.correct} из ${p.best.total}, нужно ${Math.ceil(p.best.total * 0.7)}`] : ["", "не начато"];
+  }
   if (!list.length) return ["", timed ? "нет ответа" : "не начато"];
   if (it.kind === "test" && !it.revealed && (!it.due_at || new Date(it.due_at) > new Date())) {
     return ["is-wait", timed ? `ответ: ${list.at(-1).answer}` : "ответ принят"];
@@ -1892,6 +1988,8 @@ export async function mountLesson(root, parts) {
         ])
       : [{ data: [] }, { data: [] }];
 
+    const runs = await trainerRuns(st.items, uid);
+
     // Работа на время: старт → таймер → итог
     if (st.lesson.duration_minutes) {
       const state = await examState(id);
@@ -1924,22 +2022,26 @@ export async function mountLesson(root, parts) {
     }
     // письменная работа из одного задания — сразу к заданию, без лишнего списка
     if (!itemId && st.lesson.kind === "written" && st.items.length === 1) return lessonTask(host, st, st.items[0].id, att || [], { mode: "normal", single: true });
-    if (!itemId) return lessonOverview(host, st, att || [], works || [], false);
+    if (!itemId) return lessonOverview(host, st, att || [], works || [], false, runs);
     return lessonTask(host, st, itemId, att || [], { mode: "normal" });
   } catch (err) {
     host.innerHTML = `<div class="empty">${escapeHtml(err.message)}</div>`;
   }
 }
 
-function lessonOverview(host, { lesson, items }, att, works, timed) {
+/** Ступень открывается сразу; ?lesson — чтобы после раунда вернуться в занятие. */
+const trainerHref = (t, lessonId) => `${taskHref(t)}?lesson=${lessonId}`;
+
+function lessonOverview(host, { lesson, items }, att, works, timed, runs = []) {
   const rows = items
     .map((it, i) => {
-      const [cls, text] = itemStatus(it, att, works, timed);
+      const [cls, text] = itemStatus(it, att, works, timed, runs);
+      const tr = isTrainer(it.tasks);
       return `
-      <a class="lit-item ${cls === "is-ok" ? "is-done" : ""}" href="#/lesson/${lesson.id}/${it.id}">
+      <a class="lit-item ${cls === "is-ok" ? "is-done" : ""}" href="${tr ? trainerHref(it.tasks, lesson.id) : `#/lesson/${lesson.id}/${it.id}`}">
         <span class="lit-item-n">${lesson.kind === "exam" ? it.tasks?.task_no ?? i + 1 : i + 1}</span>
         <span class="lit-item-body">
-          <strong>${escapeHtml(SOURCES[it.tasks?.source]?.title || "")}, задание ${it.tasks?.task_no ?? ""}${lesson.kind === "lesson" ? ` · ${escapeHtml(KIND[it.kind])}` : ""}</strong>
+          <strong>${tr ? escapeHtml(trainerLabel(it.tasks)) : `${escapeHtml(SOURCES[it.tasks?.source]?.title || "")}, задание ${it.tasks?.task_no ?? ""}`}${lesson.kind === "lesson" ? ` · ${escapeHtml(KIND[it.kind])}` : ""}</strong>
           <span>${escapeHtml(snippet(it.tasks, 160))}</span>
           <span class="l-st ${cls}">${escapeHtml(text)}${it.due_at ? ` · до ${fmtDT(it.due_at)}` : ""}</span>
         </span>
@@ -1965,6 +2067,27 @@ async function lessonTask(host, { lesson, items }, itemId, att, { mode = "normal
   const t = it.tasks;
   if (!t) {
     host.innerHTML = `<div class="empty">Задание недоступно. <a href="#/lesson/${lesson.id}">Ко всем заданиям</a></div>`;
+    return;
+  }
+  if (isTrainer(t)) {
+    // сюда попадают по «Следующее →»: у ступени своя страница
+    const ok = att.some((a) => a.item_id === it.id && a.is_correct);
+    const [p, n] = [items[i - 1], items[i + 1]];
+    host.innerHTML = `
+      <p class="crumbs"><a href="#/lesson/${lesson.id}">← ${escapeHtml(lesson.title)}</a></p>
+      <article class="lit-problem">
+        ${lesson.status === "done" ? closedNoteHtml(lesson) : ""}
+        <p class="eyebrow">${escapeHtml(KIND[it.kind])} · ${i + 1} из ${items.length}${it.due_at ? ` · сдать до ${fmtDT(it.due_at)}` : ""}</p>
+        <h1>${escapeHtml(trainerLabel(t))}</h1>
+        <p class="lede">${escapeHtml(snippet(t, 160))}</p>
+        <p class="${ok ? "lit-result is-ok" : "muted"}">${ok ? "Ступень пройдена." : "Задание зачтётся, когда ступень пройдена: не меньше 70 % верных с первого раза. Раундов сколько угодно."}</p>
+        <p class="actions"><a class="btn btn-lg" href="${trainerHref(t, lesson.id)}">${ok ? "Пройти ещё раз" : "Открыть ступень"}</a></p>
+        <div class="lit-pager">
+          ${p ? `<a href="#/lesson/${lesson.id}/${p.id}">← Предыдущее</a>` : "<span></span>"}
+          <a href="#/lesson/${lesson.id}" class="muted">Все задания</a>
+          ${n ? `<a href="#/lesson/${lesson.id}/${n.id}">Следующее →</a>` : "<span></span>"}
+        </div>
+      </article>`;
     return;
   }
   const sanitize = sanitizeFor(t.source);

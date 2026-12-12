@@ -116,6 +116,8 @@ export function createTrainer(cfg) {
   const SKILLS = cfg.skills;
   const HOME = `#/trainer/${cfg.slug}`;
   const MIX = 10;
+  let lesson = ""; // ступень открыта из занятия (?lesson=<id>): после раунда возвращаем туда
+  const exitHtml = () => `<a class="os-close" href="${lesson ? `#/lesson/${lesson}` : HOME}" aria-label="${lesson ? "Вернуться в занятие" : "Выйти к ступеням"}">×</a>`;
   const demoHtml = cfg.demoHtml || ((src, opts) => sentenceHtml(parse(src), opts));
   LEVELS.forEach((l) => l.items.forEach((it, k) => ((it.id = `${l.n}-${k + 1}`), (it.level = l.n), (it.kind = l.kind))));
   const ITEMS = new Map(LEVELS.flatMap((l) => l.items.map((it) => [it.id, it])));
@@ -315,7 +317,7 @@ export function createTrainer(cfg) {
     root.innerHTML = `
       <div class="os-run">
         <div class="os-top">
-          <a class="os-close" href="${HOME}" aria-label="Выйти к ступеням">×</a>
+          ${exitHtml()}
           <div class="os-prog" role="img" aria-label="Ход раунда">${round.items.map(() => "<i></i>").join("")}</div>
           <span class="os-combo" aria-live="polite"></span>
           <button type="button" class="os-help" data-rule>Приём</button>
@@ -426,7 +428,7 @@ export function createTrainer(cfg) {
       const weak = Object.entries(skills).filter(([, v]) => v[0] < v[1]).sort((a, b) => a[1][0] / a[1][1] - b[1][0] / b[1][1])[0];
       const title = st === 3 ? cfg.best : st === 2 ? "Ступень пройдена" : st === 1 ? "Почти получилось" : "Стоит пройти ещё раз";
       const primary =
-        st >= 2 && nextL ? [`${HOME}/${nextL.n}`, `Дальше: «${nextL.title}»`] : st >= 2 && round.level === LEVELS.length ? [cfg.exam.href, cfg.exam.done] : null;
+        lesson ? (st >= 2 ? [`#/lesson/${lesson}`, "Вернуться в занятие"] : null) : st >= 2 && nextL ? [`${HOME}/${nextL.n}`, `Дальше: «${nextL.title}»`] : st >= 2 && round.level === LEVELS.length ? [cfg.exam.href, cfg.exam.done] : null;
       root.innerHTML = `
         <div class="os-fin">
           <p class="eyebrow">${round.level ? `Ступень ${round.level} · ` : ""}${round.title}</p>
@@ -437,7 +439,7 @@ export function createTrainer(cfg) {
           <div class="os-fin-btns">
             ${primary ? `<a class="btn btn-lg" href="${primary[0]}">${primary[1]}</a>` : ""}
             <button type="button" class="btn btn-lg ${primary ? "secondary" : ""}" data-again>Пройти ещё раз</button>
-            <a class="btn btn-lg secondary" href="${HOME}">Все ступени</a>
+            ${lesson && primary ? "" : `<a class="btn btn-lg secondary" href="${lesson ? `#/lesson/${lesson}` : HOME}">${lesson ? "Вернуться в занятие" : "Все ступени"}</a>`}
           </div>
         </div>`;
       root.querySelector("[data-again]").onclick = () => start(root, mode, true);
@@ -487,7 +489,7 @@ export function createTrainer(cfg) {
     const l = LEVELS[Number(mode) - 1];
     const d = load();
     if (l && !skipIntro && !d.intro[l.n]) {
-      root.innerHTML = `<div class="os-run"><div class="os-top"><a class="os-close" href="${HOME}" aria-label="Выйти к ступеням">×</a></div>${introHtml(l)}</div>`;
+      root.innerHTML = `<div class="os-run"><div class="os-top">${exitHtml()}</div>${introHtml(l)}</div>`;
       root.querySelector("[data-go]").onclick = () => {
         const x = load();
         x.intro[l.n] = 1;
@@ -501,6 +503,8 @@ export function createTrainer(cfg) {
 
   return async function mount(root, sub = "") {
     cleanup();
+    const from = new URLSearchParams(location.hash.split("?")[1] || "").get("lesson") || "";
+    lesson = /^[0-9a-f-]{36}$/.test(from) ? from : "";
     if (sub === "mix" || sub === "errors" || LEVELS[Number(sub) - 1]) return start(root, sub);
     root.innerHTML = hubHtml();
     mountClass(root.querySelector("#os-class")).catch((e) => console.warn(e));
