@@ -1,15 +1,15 @@
 /** Вход, регистрация и личный кабинет ученика (#/login, #/me). */
-import { itogDates } from "./itog-data.js?v=land201";
-import { bz, bzDayStart } from "./tz.js?v=land201";
+import { itogDates } from "./itog-data.js?v=land202";
+import { bz, bzDayStart } from "./tz.js?v=land202";
 import { escapeHtml, themeSwitchHtml } from "./ui.js";
-import { isPseudoEmail, loginOf, loginToEmail } from "./pseudo.js?v=land201";
-import { mountTg, tgSlotHtml } from "./telegram.js?v=land201";
-import { movedHtml, myNextLessons } from "./calendar.js?v=land201";
-import { GRADES, SUBJECTS, TRACK_TITLE, courseLabel, currentTrack, setTrack, subjectsOf, tracksOf } from "./track.js?v=land201";
+import { isPseudoEmail, loginOf, loginToEmail } from "./pseudo.js?v=land202";
+import { mountTg, tgSlotHtml } from "./telegram.js?v=land202";
+import { movedHtml, myNextLessons } from "./calendar.js?v=land202";
+import { GRADES, SUBJECTS, TRACK_TITLE, courseLabel, currentTrack, setTrack, subjectsOf, tracksOf } from "./track.js?v=land202";
 import {
   badges, badgesHtml, bindSelfExam, examCodeOf, heroHtml, howPointsHtml, loadDashboard, mountDaily, selfExamHtml,
-} from "./dashboard.js?v=land201";
-import { checkedHomeHtml, workTaskHref } from "./work-view.js?v=land201";
+} from "./dashboard.js?v=land202";
+import { checkedHomeHtml, workTaskHref } from "./work-view.js?v=land202";
 import {
   accessState,
   currentProfile,
@@ -203,14 +203,14 @@ function itogSub() {
   return days ? `через ${days} дн. · ${next.label}` : "сегодня!";
 }
 
-/** Подпись плитки «Рентген предложения»: сколько из 8 ступеней пройдено на этом устройстве (osnova.js). */
-function osnovaSub() {
+/** Подпись плитки тренажёра-лестницы: сколько из 8 ступеней пройдено на этом устройстве (trainer-core.js). */
+function ladderSub(slug, fresh) {
   let best = {};
   try {
-    best = JSON.parse(localStorage.getItem(`leksikon-osnova:${currentUser()?.id}`) || "{}").best || {};
+    best = JSON.parse(localStorage.getItem(`leksikon-${slug}:${currentUser()?.id}`) || "{}").best || {};
   } catch {}
   const done = Object.values(best).filter((x) => x >= 0.7).length;
-  return done ? `пройдено ступеней: ${done} из 8` : "научись видеть основу";
+  return done ? `пройдено ступеней: ${done} из 8` : fresh;
 }
 
 function selfHtml(dash, code, p) {
@@ -218,7 +218,8 @@ function selfHtml(dash, code, p) {
   const works = dash?.works || [];
   const returned = works.filter((w) => w.status === "returned").length;
   const tiles = [
-    code === "oge-rus" && ["#/trainer/osnova", "Рентген предложения", osnovaSub()],
+    code === "oge-rus" && ["#/trainer/osnova", "Рентген предложения", ladderSub("osnova", "научись видеть основу")],
+    code === "oge-rus" && ["#/trainer/odnosostavnye", "Кто это сделал?", ladderSub("odnosostavnye", "односоставные предложения")],
     dash && ["#/me/daily", "Тренировка дня", dash.todayCorrect >= DAILY_GOAL_HOME ? "цель выполнена" : `${dash.todayCorrect} из ${DAILY_GOAL_HOME}`],
     ["#/me/profile#mistakes", "Тетрадь ошибок", dash?.mistakes?.length ? `${dash.mistakes.length} ${plural(dash.mistakes.length, "задание", "задания", "заданий")}` : "ошибок нет"],
     ["#/me/profile#self-exam", "Пробный экзамен", "по таймеру"],
@@ -421,7 +422,7 @@ export async function mountMe(root) {
   // Все запросы кабинета — одной волной.
   const [dash, lessonsHtml, stats, mistakes, works, myGroups] = await Promise.all([
     state === "student" ? loadDashboard().catch(() => null) : null,
-    import("./lessons.js?v=land201")
+    import("./lessons.js?v=land202")
       .then((m) => (isProfile ? m.myLessonsHtml() : m.myHomeData().then((d) => ({ ...d, fmtDue: m.fmtDue }))))
       .catch(() => (isProfile ? "" : null)),
     isProfile ? supa.from("task_stats").select("*").eq("student_id", user.id) : { data: [] },
@@ -499,7 +500,7 @@ export async function mountMe(root) {
     setHwBadge(home.hw.length + (dash?.works || []).filter((w) => (w.status === "graded" || w.status === "returned") && !w.seen_at).length);
     if (student) mountSchedule(host, home, groupNames);
     if (student && subjectsOf(p).lit)
-      import("./reading-list.js?v=land201")
+      import("./reading-list.js?v=land202")
         .then((m) => m.mountHomeCard(host.querySelector("#me-reading"), p))
         .catch((e) => console.warn(e));
     host.querySelectorAll("[data-guide-close]").forEach((b) =>

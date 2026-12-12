@@ -1,4 +1,4 @@
-/* Тренажёр «Рентген предложения» (#/trainer/osnova).
+/* Тренажёры-лестницы: «Рентген предложения» (#/trainer/osnova), «Кто это сделал?» (#/trainer/odnosostavnye).
    Знаки — школьные: подлежащее подчёркнуто одной чертой, сказуемое — двумя. Цвет их только дублирует. */
 #trainer-root { --os-s: var(--accent); --os-p: var(--forest); --os-s-bg: var(--accent-soft); --os-p-bg: var(--ok-bg); }
 
@@ -110,6 +110,7 @@
 /* ---------- Вопрос и разбор ---------- */
 .os-q { margin-top: 18px; animation: os-in .35s .25s backwards; }
 .os-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.os-opts:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .os-opt { display: flex; gap: 12px; align-items: flex-start; text-align: left; min-height: 64px; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; transition: border-color .15s, background .15s, opacity .3s; }
 .os-opt:not(:disabled):hover { border-color: var(--accent); }
 .os-opt kbd { flex: none; font: 600 .8rem var(--sans); color: var(--ink-soft); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; margin-top: 2px; }
@@ -135,6 +136,38 @@
 .os-claim { margin: 0 0 6px; padding: 12px 18px; border-left: 4px solid var(--gold); background: var(--surface); border-radius: 0 12px 12px 0; }
 .os-claim .muted { display: block; font-size: .88rem; }
 .os-claim strong { font-size: 1.2rem; }
+
+/* ---------- «Кто это сделал?»: деятель, которого примеряют ---------- */
+.os-slot { display: inline-block; min-width: 1.9em; line-height: 1.22; padding: 0 .35em; border: 2px dashed var(--os-s); border-radius: 10px; color: var(--os-s); text-align: center; transition: min-width .25s, background .2s, opacity .25s; }
+.os-slot::before { content: "\200b"; }
+.is-try .os-slot:empty { animation: os-wait 1.6s infinite ease-in-out; }
+.os-slot.is-on { min-width: 0; border-style: solid; background: var(--os-s-bg); animation: os-pop .3s cubic-bezier(.3,1.5,.5,1); }
+.os-slot.is-gone { opacity: .25; min-width: .6em; }
+.os-slot.is-shake { animation: os-shake .45s; border-color: var(--bad); color: var(--bad); background: var(--bad-bg); }
+.os-step-demo .os-slot { border-width: 1.5px; border-radius: 7px; }
+@keyframes os-wait { 50% { background: var(--os-s-bg); } }
+.os-cast { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.os-who { min-height: 54px; padding: 6px 8px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; transition: background .15s, border-color .15s; }
+.os-who strong { display: block; font-family: var(--serif); font-size: 1.15rem; line-height: 1.25; }
+.os-who small { display: block; color: var(--ink-soft); font-size: .8rem; line-height: 1.2; }
+.os-who[aria-pressed="true"] { background: var(--os-s-bg); border-color: var(--os-s); }
+.os-who:disabled { opacity: .4; text-decoration: line-through; cursor: default; }
+.os-cast:has(> :nth-child(7):last-child) { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.os-cast:has(> :nth-child(7):last-child) > * { grid-column: span 3; }
+.os-cast:has(> :nth-child(7):last-child) > .is-long { grid-column: span 4; }
+.os-wide { width: 100%; }
+.os-go .os-wide { max-width: none; }
+.os-hl { color: inherit; padding: .12em .1em; border-radius: 8px; background: var(--os-s-bg); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.os-guide { margin: 34px 0; }
+.os-guide h2 { margin-bottom: 4px; }
+.os-path { list-style: none; counter-reset: p; margin: 14px 0 0; padding: 0; border-top: 1px solid var(--line); }
+.os-path li { counter-increment: p; display: grid; grid-template-columns: 28px minmax(0, 1.2fr) minmax(0, 1fr); gap: 6px 16px; align-items: center; margin: 0; padding: 12px 8px; border-bottom: 1px solid var(--line); }
+.os-path li::before { content: counter(p); font-family: var(--serif); font-weight: 700; font-size: 1.2rem; color: var(--ink-soft); }
+.os-path-a strong { display: block; color: var(--os-s); }
+.os-path-a .muted { font-family: var(--serif); }
+.os-rule { max-height: calc(100svh - 40px); overflow: auto; }
+.os-rule .os-path li { grid-template-columns: 24px minmax(0, 1fr); padding: 8px 0; }
+.os-rule .os-path-a { grid-column: 2; }
 
 /* ---------- Приём, итог ---------- */
 .os-intro h1, .os-fin h1 { margin: 4px 0; }
@@ -167,10 +200,15 @@ body.is-osnova .site-footer, body.is-osnova .lh-btn { display: none; }
   .os-stage .os-dock { margin-top: auto; }
   .os-brushes { gap: 6px; }
   .os-brush, .os-nosubj { font-size: .9rem; padding: 6px 4px; line-height: 1.2; }
-  .os-opts { grid-template-columns: 1fr; }
+  .os-opts, .os-opts:has(> :nth-child(4):last-child) { grid-template-columns: 1fr; }
   .os-opt { min-height: 58px; }
   .os-opt kbd { display: none; }
   .os-out .btn, .os-fin-btns .btn { width: 100%; text-align: center; }
+  .os-cast { gap: 6px; }
+  .os-who { min-height: 50px; padding: 5px 4px; }
+  .os-who small { font-size: .74rem; }
+  .os-path li { grid-template-columns: 24px minmax(0, 1fr); padding: 10px 0; }
+  .os-path-a { grid-column: 2; }
   .os-skill { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 44px; gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {

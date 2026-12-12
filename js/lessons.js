@@ -3,18 +3,18 @@
  *  Преподаватель: #/cabinet/lessons — список и создание; #/cabinet/lesson/:id — конструктор и живая таблица.
  *  Ученик: #/lesson/:id — задания урока; #/lesson/:id/:item — одно задание с проверкой по правилам урока.
  */
-import { bz, bzDayStart, fromBz, fromBzInput, toBzInput } from "./tz.js?v=land201";
+import { bz, bzDayStart, fromBz, fromBzInput, toBzInput } from "./tz.js?v=land202";
 import { BASE } from "./config.js";
 import { escapeHtml } from "./ui.js";
-import { loadRealNames, realNameOf, realNamesShown } from "./realnames.js?v=land201";
-import { taskHref } from "./account.js?v=land201";
-import { bindCheck, bindWritten, checkBlockHtml, writtenBlockHtml } from "./practice.js?v=land201";
-import { SOURCES, bankFiles } from "./teacher.js?v=land201";
+import { loadRealNames, realNameOf, realNamesShown } from "./realnames.js?v=land202";
+import { taskHref } from "./account.js?v=land202";
+import { bindCheck, bindWritten, checkBlockHtml, writtenBlockHtml } from "./practice.js?v=land202";
+import { SOURCES, bankFiles } from "./teacher.js?v=land202";
 import { currentUser, humanError, showSolution, supa } from "./supa.js";
-import { nextLessonFor } from "./calendar.js?v=land201";
+import { nextLessonFor } from "./calendar.js?v=land202";
 import {
   EXAMS, alternativeTask, bindIntro, bindTimer, composeVariant, durationText, examState, finishExam, introHtml, resultsHtml, timerHtml,
-} from "./exams.js?v=land201";
+} from "./exams.js?v=land202";
 
 export const KIND = { classwork: "в классе", homework: "домашнее", test: "контрольная" };
 export const REVEAL = {

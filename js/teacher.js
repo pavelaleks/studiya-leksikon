@@ -1,21 +1,21 @@
 /** Кабинет преподавателя: #/cabinet/... */
-import { bzDayStart } from "./tz.js?v=land201";
-import { installRealNames, loadRealNames, realNameOf, saveRealName, toggleHtml } from "./realnames.js?v=land201";
+import { bzDayStart } from "./tz.js?v=land202";
+import { installRealNames, loadRealNames, realNameOf, saveRealName, toggleHtml } from "./realnames.js?v=land202";
 import { BASE } from "./config.js";
-import { GRADES, SUBJECTS, courseLabel } from "./track.js?v=land201";
+import { GRADES, SUBJECTS, courseLabel } from "./track.js?v=land202";
 import { escapeHtml, themeSwitchHtml } from "./ui.js";
-import { taskHref } from "./account.js?v=land201";
+import { taskHref } from "./account.js?v=land202";
 import { clearBankCache, currentUser, humanError, isTeacher, resetPassword, signIn, signedFileUrl, supa } from "./supa.js";
-import { lessonEditView, lessonsListView } from "./lessons.js?v=land201";
-import { readingView } from "./teacher-reading.js?v=land201";
-import { optionsOf } from "./practice.js?v=land201";
-import { convertStudent, createEnterLink, createStudent, enterUrl, isPseudoEmail, isTakenPseudonym, loginOf, newPassword, newPseudonym, resetStudentPassword, suggestPseudonyms, takenPseudonyms } from "./pseudo.js?v=land201";
-import { mountTg, tgSlotHtml } from "./telegram.js?v=land201";
-import { overdueWorks, scheduleTodayMount, todayTopMount, usualSlots, weekView } from "./calendar.js?v=land201";
-import { MARKS, RUBRICS } from "./rubrics.js?v=land201";
+import { lessonEditView, lessonsListView } from "./lessons.js?v=land202";
+import { readingView } from "./teacher-reading.js?v=land202";
+import { optionsOf } from "./practice.js?v=land202";
+import { convertStudent, createEnterLink, createStudent, enterUrl, isPseudoEmail, isTakenPseudonym, loginOf, newPassword, newPseudonym, resetStudentPassword, suggestPseudonyms, takenPseudonyms } from "./pseudo.js?v=land202";
+import { mountTg, tgSlotHtml } from "./telegram.js?v=land202";
+import { overdueWorks, scheduleTodayMount, todayTopMount, usualSlots, weekView } from "./calendar.js?v=land202";
+import { MARKS, RUBRICS } from "./rubrics.js?v=land202";
 import {
   countMarks, countWords, criteriaFormHtml, markedTextHtml, marksListHtml, openPhotoEditor, readCriteria, renderPhoto, rubricFor, textPageBlob,
-} from "./review.js?v=land201";
+} from "./review.js?v=land202";
 
 /* ------------------------------------------------------------------ */
 /* Справочники                                                          */
@@ -309,12 +309,12 @@ export async function mountTeacher(root, parts) {
     if (tab === "students") return await studentsView(host, render);
     if (tab === "student" && arg === "report") {
       render(`<div id="t-report"></div>`);
-      const pg = await import("./progress-charts.js?v=land201");
+      const pg = await import("./progress-charts.js?v=land202");
       return await pg.mountReport(host.querySelector("#t-report"), sub, { back: `#/cabinet/student/${sub}`, base: `#/cabinet/student/${sub}/report` });
     }
     if (tab === "student" && arg === "reading") {
       render(`<div id="t-reading-list"></div>`);
-      const rl = await import("./reading-list.js?v=land201");
+      const rl = await import("./reading-list.js?v=land202");
       return await rl.mountReadingList(host.querySelector("#t-reading-list"), {
         studentId: sub,
         exam: parts[3] || null,
@@ -333,7 +333,7 @@ export async function mountTeacher(root, parts) {
         <section class="me-section" id="t-exam-dates"><h2>Даты экзаменов по литературе</h2><p class="muted">Загружаем…</p></section>
         <section class="me-section"><h2>Оформление</h2>${themeSwitchHtml()}</section>`);
       mountTg(host, "teacher");
-      const rl = await import("./reading-list.js?v=land201");
+      const rl = await import("./reading-list.js?v=land202");
       const box = host.querySelector("#t-exam-dates");
       const dates = await rl.examDates();
       box.innerHTML = `<h2>Даты экзаменов по литературе</h2>
@@ -355,7 +355,7 @@ export async function mountTeacher(root, parts) {
       return;
     }
     if (tab === "assign") {
-      const m = await import("./assign.js?v=land201");
+      const m = await import("./assign.js?v=land202");
       return await m.assignView(host, render);
     }
     if (tab === "bank") {

@@ -1,6 +1,6 @@
 // Банк тренажёра «Рентген предложения» (#/trainer/osnova). Предложения составлены для студии.
 //
-// Разметка предложения s:
+// Разметка предложения s (разбирает parse из trainer-core.js):
 //   [рыбак]      подлежащее
 //   {выходил}    сказуемое (у составного — главная часть: инфинитив или именная часть)
 //   {*начал}     вспомогательное слово или связка составного сказуемого
@@ -245,45 +245,3 @@ export const LEVELS = [
     ],
   },
 ];
-
-const PUNCT_PRE = /^[«"(]+/;
-const PUNCT_POST = /[»",.!?…:;)]+$/;
-
-/** Разбор разметки в список слов: { pre, w, post, role: s|p|a|null, opt, i } и меток ∅/тире. */
-export function parse(src) {
-  const out = [];
-  let role = null;
-  let n = 0;
-  for (const raw of src.trim().split(/\s+/)) {
-    if (raw === "{0}") {
-      out.push({ zero: true });
-      continue;
-    }
-    let t = raw;
-    let opt = false;
-    const open = t.match(/^(\[|\{\*|\{)/);
-    if (open) {
-      role = { "[": "s", "{*": "a", "{": "p" }[open[1]];
-      t = t.slice(open[1].length);
-    }
-    if (t.startsWith("^")) {
-      opt = true;
-      t = t.slice(1);
-    }
-    const close = /[\]}]/.test(t);
-    t = t.replace(/[\]}]/g, "");
-    const pre = t.match(PUNCT_PRE)?.[0] || "";
-    t = t.slice(pre.length);
-    const post = t.match(PUNCT_POST)?.[0] || "";
-    t = post ? t.slice(0, -post.length) : t;
-    if (/^[—–-]$/.test(t)) out.push({ dash: true });
-    else out.push({ pre, w: t, post, role, opt, i: n++ });
-    if (close) role = null;
-  }
-  return out;
-}
-
-export const norm = (w) => String(w).toLowerCase();
-
-LEVELS.forEach((l) => l.items.forEach((it, k) => ((it.id = `${l.n}-${k + 1}`), (it.level = l.n), (it.kind = l.kind))));
-export const ITEMS = new Map(LEVELS.flatMap((l) => l.items.map((it) => [it.id, it])));

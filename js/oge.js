@@ -1,8 +1,8 @@
 import { BASE, STUDIO } from "./config.js";
-import { doneOgeIds, markOgeDone, pickOgeVariant, readOgeProgress, touchOge } from "./progress.js?v=land201";
+import { doneOgeIds, markOgeDone, pickOgeVariant, readOgeProgress, touchOge } from "./progress.js?v=land202";
 import { escapeHtml } from "./ui.js";
 import { accessState, bankList, bankProblem, clearBankCache } from "./supa.js";
-import { bindCheck, bindWritten, checkBlockHtml, demoBannerHtml, gateHtml, writtenBlockHtml } from "./practice.js?v=land201";
+import { bindCheck, bindWritten, checkBlockHtml, demoBannerHtml, gateHtml, writtenBlockHtml } from "./practice.js?v=land202";
 
 const SOURCE = "oge-rus";
 
@@ -282,6 +282,7 @@ function listHtml({ file, bank }) {
       ${topics ? `<div class="lit-topic-nav" aria-label="Подборки">${topics}</div>` : ""}
     </header>
     ${task === 2 ? `<a class="os-x-card os-banner" href="#/trainer/osnova"><strong>Трудно найти основу? Начни с тренажёра «Рентген предложения»</strong><span class="muted">Восемь коротких ступеней: виды сказуемого, трудное подлежащее, ловушки экзамена</span></a>` : ""}
+    ${task === 3 ? `<a class="os-x-card os-banner" href="#/trainer/odnosostavnye"><strong>Путаешь типы односоставных? Пройди тренажёр «Кто это сделал?»</strong><span class="muted">Восемь коротких ступеней: определённо-личные, неопределённо-личные, безличные, назывные</span></a>` : ""}
     ${demoBannerHtml(file.count, (bank.problems || []).length)}
     <div class="lit-list" id="oge-list">${items}</div>
     ${sourceNote()}`;
