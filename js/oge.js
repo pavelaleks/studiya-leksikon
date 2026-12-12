@@ -1,8 +1,8 @@
 import { BASE, STUDIO } from "./config.js";
-import { doneOgeIds, markOgeDone, pickOgeVariant, readOgeProgress, touchOge } from "./progress.js?v=land200";
+import { doneOgeIds, markOgeDone, pickOgeVariant, readOgeProgress, touchOge } from "./progress.js?v=land201";
 import { escapeHtml } from "./ui.js";
 import { accessState, bankList, bankProblem, clearBankCache } from "./supa.js";
-import { bindCheck, bindWritten, checkBlockHtml, demoBannerHtml, gateHtml, writtenBlockHtml } from "./practice.js?v=land200";
+import { bindCheck, bindWritten, checkBlockHtml, demoBannerHtml, gateHtml, writtenBlockHtml } from "./practice.js?v=land201";
 
 const SOURCE = "oge-rus";
 
@@ -281,6 +281,7 @@ function listHtml({ file, bank }) {
       <p class="lit-search-status muted" id="oge-status" aria-live="polite"></p>
       ${topics ? `<div class="lit-topic-nav" aria-label="Подборки">${topics}</div>` : ""}
     </header>
+    ${task === 2 ? `<a class="os-x-card os-banner" href="#/trainer/osnova"><strong>Трудно найти основу? Начни с тренажёра «Рентген предложения»</strong><span class="muted">Восемь коротких ступеней: виды сказуемого, трудное подлежащее, ловушки экзамена</span></a>` : ""}
     ${demoBannerHtml(file.count, (bank.problems || []).length)}
     <div class="lit-list" id="oge-list">${items}</div>
     ${sourceNote()}`;
