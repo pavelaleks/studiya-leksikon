@@ -1,5 +1,5 @@
 // Общий движок тренажёров-лестниц: «Рентген предложения» (osnova.js), «Кто это сделал?» (odnosostavnye.js), «Второе имя» (prilozheniya.js),
-// «Чертёж предложения» (skhemy.js).
+// «Чертёж предложения» (skhemy.js), «Почему здесь знак?» (znaki.js).
 // Здесь — память и отправка результатов, страница ступеней, ход раунда, вопрос с вариантами, итог.
 // Тренажёр задаёт банк (levels) и свои виды шагов (steps): { kind: (run, item) => … }.
 import { escapeHtml } from "./ui.js";
@@ -109,6 +109,7 @@ export const starsHtml = (n) => `<span class="os-stars" role="img" aria-label="�
  *      choose(level, list) — состав раунда, steps {kind: fn}, exam {href, title, sub, done}, best — заголовок трёх звёзд,
  *      hubExtra — блок под лестницей, ruleExtra(level) — добавка к окну «Приём»,
  *      scene — новая сцена (trainer-scene.js): раунд на весь экран, разбор выезжает снизу, ступени — кадры плёнки, без страницы «Приём»,
+ *      heroHtml() — своя картинка на странице ступеней,
  *      demoHtml(src) — если у тренажёра своя разметка примеров.
  * Возвращает mount(root, sub).
  */
@@ -210,7 +211,7 @@ export function createTrainer(cfg) {
     return `
       <div class="crumbs"><a href="#/oge">← ОГЭ</a></div>
       <header class="rx-hero">
-        <div class="rx-film is-dev is-show" aria-hidden="true"><div class="rx-line rx-truth">${parse(cfg.demo).map((t) => (t.zero ? "" : t.dash ? "—" : `<span class="rx-tok">${t.pre}<span class="rx-w ${t.role ? `is-${t.role === "a" ? "p" : t.role}` : ""}">${escapeHtml(t.w)}</span><i class="rx-post">${t.post}</i></span>`)).join(" ")}</div><i class="rx-scan"></i></div>
+        ${cfg.heroHtml ? cfg.heroHtml() : `<div class="rx-film is-dev is-show" aria-hidden="true"><div class="rx-line rx-truth">${parse(cfg.demo).map((t) => (t.zero ? "" : t.dash ? "—" : `<span class="rx-tok">${t.pre}<span class="rx-w ${t.role ? `is-${t.role === "a" ? "p" : t.role}` : ""}">${escapeHtml(t.w)}</span><i class="rx-post">${t.post}</i></span>`)).join(" ")}</div><i class="rx-scan"></i></div>`}
         <div>
           <p class="eyebrow">${cfg.eyebrow}</p>
           <h1>${cfg.title}</h1>
@@ -400,7 +401,7 @@ export function createTrainer(cfg) {
       const { it } = queue[pos];
       if (bars[pos]) bars[pos].className = "now";
       window.scrollTo({ top: 0, behavior: "instant" });
-      stage.classList.remove("is-in", "has-sheet");
+      stage.classList.remove("is-in", "has-sheet", "has-list");
       void stage.offsetWidth;
       stage.classList.add("is-in");
       cfg.steps[it.kind](run, it);

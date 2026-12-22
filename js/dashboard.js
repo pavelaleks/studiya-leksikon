@@ -4,8 +4,8 @@
  * Очки начисляет сервер (таблица xp_events), здесь — только показ и подсказки.
  */
 import { escapeHtml } from "./ui.js";
-import { currentTrack } from "./track.js?v=land206";
-import { EXAMS, autoNumbers, composeVariant, durationText } from "./exams.js?v=land206";
+import { currentTrack } from "./track.js?v=land207";
+import { EXAMS, autoNumbers, composeVariant, durationText } from "./exams.js?v=land207";
 import { currentUser, humanError, supa } from "./supa.js";
 
 const LEVELS = [
@@ -25,7 +25,7 @@ const EGE_RULE_QUERY = {
   15: "н и нн", 16: "однородн", 17: "обособ", 18: "вводн", 19: "сложноподчин", 20: "бессоюз", 21: "тире",
 };
 // Тренажёры студии к номерам ОГЭ
-const OGE_TRAINER = { 2: "osnova", 3: "odnosostavnye", 4: "trenazher-oborotov-leksikon", 5: "trenazher-n-nn-leksikon" };
+const OGE_TRAINER = { 2: "osnova", 3: "odnosostavnye", 4: "znaki", 5: "znaki" };
 
 const SECTION = { "ege-rus": "ege", "oge-rus": "oge", "vpr-rus": "vpr", "ege-lit": "literature", "oge-lit": "literature/oge", itog: "itog" };
 
@@ -476,7 +476,7 @@ export async function mountDaily(root, d, profile) {
   try {
     localStorage.setItem(`daily-done-${currentUser()?.id}-${today}`, JSON.stringify(list.filter((t) => solvedToday(t.id)).map((t) => t.id)));
   } catch {}
-  import("./session.js?v=land206").then((m) => m.maybeCelebrateDaily(doneN, list.length)).catch(() => {});
+  import("./session.js?v=land207").then((m) => m.maybeCelebrateDaily(doneN, list.length)).catch(() => {});
   host.querySelector("#daily-new").addEventListener("click", () => {
     try {
       localStorage.removeItem(dailyKey());

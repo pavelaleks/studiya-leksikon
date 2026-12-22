@@ -8,10 +8,10 @@
 // Никогда — в контрольных, занятиях, кабинете, во время написания сочинения и при вводе текста.
 import { escapeHtml } from "./ui.js";
 import { mark } from "./markup.js";
-import { allRules } from "./content.js?v=land206";
+import { allRules } from "./content.js?v=land207";
 import { BASE } from "./config.js";
 import { currentProfile } from "./supa.js";
-import { subjectsOf } from "./track.js?v=land206";
+import { subjectsOf } from "./track.js?v=land207";
 
 const KEY = "lx-robot";
 const IDLE_GAP = 6 * 60e3; // не чаще раза в 6 минут сам по себе
@@ -176,7 +176,7 @@ async function litTips() {
 async function itogTips() {
   if (cache.itog) return cache.itog;
   try {
-    const d = await import("./itog-data.js?v=land206");
+    const d = await import("./itog-data.js?v=land207");
     const t = (id, label, title, text, href) => ({ id: "itog:" + id, topic: "itog", kind: "itog", label, title, html: escapeHtml(text), href, go: TOPIC.itog.go });
     cache.itog = [
       ...(d.REQUIREMENTS || []).flatMap((r, i) => [
@@ -226,7 +226,7 @@ function quiet() {
   if (document.body.classList.contains("is-landing") || document.body.classList.contains("is-reading")) return true;
   if (/^#\/?$|^#(about|prices|apply|learn|faq|teacher|reviews|contact|program-)/.test(h)) return true;
   if (/^#\/(lesson|check|cabinet|login|enter|me\/password|exam)/.test(h)) return true;
-  if (/^#\/trainer\/(osnova|odnosostavnye|prilozheniya|skhemy)\/./.test(h)) return true; // в раунде подсказки даёт сам тренажёр
+  if (/^#\/trainer\/(osnova|odnosostavnye|prilozheniya|skhemy|znaki)\/./.test(h)) return true; // в раунде подсказки даёт сам тренажёр
   if (/^#\/itog\/t\//.test(h)) return true; // пишет сочинение — не мешаем
   if (document.getElementById("exam-bar")) return true;
   return !pageTopics().length;
@@ -472,7 +472,7 @@ async function makeQuiz() {
       return { topic, q: "Какой термин подходит к определению?", sub: def, o: opts.map((t) => t.title), a: opts.indexOf(right), whyHtml: right.html, href: right.href, go: "В словарь", raw: true };
     }
   }
-  const { RULE_QUESTIONS } = await import("./quiz-rules.js?v=land206");
+  const { RULE_QUESTIONS } = await import("./quiz-rules.js?v=land207");
   const lvl = gradeLevel();
   const s = store.get();
   const pool = RULE_QUESTIONS.filter((x) => x.level <= lvl && x.q + x.o.join() !== s.lastQuiz);

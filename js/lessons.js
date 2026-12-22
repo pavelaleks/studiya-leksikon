@@ -3,18 +3,18 @@
  *  Преподаватель: #/cabinet/lessons — список и создание; #/cabinet/lesson/:id — конструктор и живая таблица.
  *  Ученик: #/lesson/:id — задания урока; #/lesson/:id/:item — одно задание с проверкой по правилам урока.
  */
-import { bz, bzDayStart, fromBz, fromBzInput, toBzInput } from "./tz.js?v=land206";
+import { bz, bzDayStart, fromBz, fromBzInput, toBzInput } from "./tz.js?v=land207";
 import { BASE } from "./config.js";
 import { escapeHtml } from "./ui.js";
-import { loadRealNames, realNameOf, realNamesShown } from "./realnames.js?v=land206";
-import { taskHref } from "./account.js?v=land206";
-import { bindCheck, bindWritten, checkBlockHtml, writtenBlockHtml } from "./practice.js?v=land206";
-import { SOURCES, bankFiles } from "./teacher.js?v=land206";
+import { loadRealNames, realNameOf, realNamesShown } from "./realnames.js?v=land207";
+import { taskHref } from "./account.js?v=land207";
+import { bindCheck, bindWritten, checkBlockHtml, writtenBlockHtml } from "./practice.js?v=land207";
+import { SOURCES, bankFiles } from "./teacher.js?v=land207";
 import { currentUser, humanError, showSolution, supa } from "./supa.js";
-import { nextLessonFor } from "./calendar.js?v=land206";
+import { nextLessonFor } from "./calendar.js?v=land207";
 import {
   EXAMS, alternativeTask, bindIntro, bindTimer, composeVariant, durationText, examState, finishExam, introHtml, resultsHtml, timerHtml,
-} from "./exams.js?v=land206";
+} from "./exams.js?v=land207";
 
 export const KIND = { classwork: "в классе", homework: "домашнее", test: "контрольная" };
 export const REVEAL = {
@@ -63,7 +63,8 @@ export async function trainerTasks() {
 /** Ступени всех тренажёров кнопками; picked — Set выбранных id. */
 export function trainerPickerHtml(tasks, picked = new Set()) {
   const by = new Map();
-  tasks.forEach((t) => by.set(t.bank_file, [...(by.get(t.bank_file) || []), t]));
+  // «Второе имя» снято со списков: назначенное раньше работает, новое не предлагаем.
+  tasks.filter((t) => t.bank_file !== "prilozheniya" || picked.has(t.id)).forEach((t) => by.set(t.bank_file, [...(by.get(t.bank_file) || []), t]));
   return `<div class="tr-pick">${[...by.entries()]
     .map(
       ([slug, list]) => `<fieldset><legend><a href="#/trainer/${slug}" target="_blank" rel="noopener">${escapeHtml(list[0].topic)}</a></legend>
