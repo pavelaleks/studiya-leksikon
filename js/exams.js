@@ -7,7 +7,7 @@
  * Время можно поменять в каждой работе: если расписание изменится, поправьте EXAMS ниже.
  */
 import { escapeHtml } from "./ui.js";
-import { bestOf, chooseSets, taskUsage } from "./task-pick.js?v=land208";
+import { bestOf, chooseSets, taskUsage } from "./task-pick.js?v=land209";
 import { humanError, saveWork, supa, myWorkFor } from "./supa.js";
 
 export const EXAMS = {

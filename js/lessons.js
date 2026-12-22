@@ -3,20 +3,20 @@
  *  Преподаватель: #/cabinet/lessons — список и создание; #/cabinet/lesson/:id — конструктор и живая таблица.
  *  Ученик: #/lesson/:id — задания урока; #/lesson/:id/:item — одно задание с проверкой по правилам урока.
  */
-import { bz, bzDayStart, fromBz, fromBzInput, toBzInput } from "./tz.js?v=land208";
+import { bz, bzDayStart, fromBz, fromBzInput, toBzInput } from "./tz.js?v=land209";
 import { BASE } from "./config.js";
 import { escapeHtml } from "./ui.js";
-import { loadRealNames, realNameOf, realNamesShown } from "./realnames.js?v=land208";
-import { taskHref } from "./account.js?v=land208";
-import { bindCheck, bindWritten, checkBlockHtml, writtenBlockHtml } from "./practice.js?v=land208";
-import { SOURCES, bankFiles } from "./teacher.js?v=land208";
-import { currentUser, humanError, showSolution, supa } from "./supa.js";
-import { nextLessonFor } from "./calendar.js?v=land208";
+import { loadRealNames, realNameOf, realNamesShown } from "./realnames.js?v=land209";
+import { taskHref } from "./account.js?v=land209";
+import { bindCheck, bindWritten, checkBlockHtml, mountTeacherCheat, writtenBlockHtml } from "./practice.js?v=land209";
+import { SOURCES, bankFiles } from "./teacher.js?v=land209";
+import { accessState, currentUser, humanError, showSolution, supa } from "./supa.js";
+import { nextLessonFor } from "./calendar.js?v=land209";
 import {
   EXAMS, alternativeTask, bindIntro, bindTimer, composeVariant, durationText, examState, finishExam, introHtml, resultsHtml, timerHtml,
-} from "./exams.js?v=land208";
-import { repeatNote, taskUsage } from "./task-pick.js?v=land208";
-import { addChipsHtml, missingFor, pickBySets, setHints, siblingsByPassage } from "./passage-set.js?v=land208";
+} from "./exams.js?v=land209";
+import { repeatNote, taskUsage } from "./task-pick.js?v=land209";
+import { addChipsHtml, missingFor, pickBySets, setHints, siblingsByPassage } from "./passage-set.js?v=land209";
 
 export const KIND = { classwork: "в классе", homework: "домашнее", test: "контрольная" };
 export const REVEAL = {
@@ -2281,7 +2281,8 @@ async function lessonTask(host, { lesson, items }, itemId, att, { mode = "normal
     box.innerHTML = res.locked
       ? `<p class="lit-result">${escapeHtml(verdict)} ${escapeHtml(REVEAL_HINT_STUDENT[it.reveal] || "")}</p>`
       : `<p class="lit-result ${ok ? "is-ok" : "is-bad"}">${escapeHtml(verdict)}</p>
-         <details class="lit-solution" open><summary>Разбор</summary>${res.answer && !res.solution ? `<p class="pr-answer-key"><strong>Ответ:</strong> ${escapeHtml(String(res.answer).replace(/\|/g, " или "))}</p>` : ""}<div class="lit-html">${sanitize(res.solution || "")}</div></details>`;
+         <details class="lit-solution${accessState() === "teacher" ? " t-solution" : ""}" open><summary>Разбор</summary>${res.answer && !res.solution ? `<p class="pr-answer-key"><strong>Ответ:</strong> ${escapeHtml(String(res.answer).replace(/\|/g, " или "))}</p>` : ""}<div class="lit-html">${sanitize(res.solution || "")}</div></details>`;
+    if (!res.locked) mountTeacherCheat(box, problem, res.solution);
   } catch (err) {
     box.innerHTML = `<p class="lit-result is-bad">${escapeHtml(err.message)}</p>`;
   }

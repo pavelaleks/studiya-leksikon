@@ -1,15 +1,15 @@
-import { installStudioTime } from "./tz.js?v=land208";
-import { mountHelper } from "./helper.js?v=land208";
-import { mountRobot } from "./robot.js?v=land208";
-import { applyTheme, layout, escapeHtml } from "./ui.js?v=land208";
-import { allRules, exercisesFor, findRule, loadContent } from "./content.js?v=land208";
-import { homeHitsHtml, homePage, practiceIndex, rulePage, rulesIndex, egePage, ogePage, thanksPage, literaturePage } from "./pages.js?v=land208";
-import { bindApplyForm, bindRevealPhone } from "./apply.js?v=land208";
-import { EGE_TITLES } from "./ege.js?v=land208";
-import { parseRoute } from "./route.js?v=land208";
+import { installStudioTime } from "./tz.js?v=land209";
+import { mountHelper } from "./helper.js?v=land209";
+import { mountRobot } from "./robot.js?v=land209";
+import { applyTheme, layout, escapeHtml } from "./ui.js?v=land209";
+import { allRules, exercisesFor, findRule, loadContent } from "./content.js?v=land209";
+import { homeHitsHtml, homePage, practiceIndex, rulePage, rulesIndex, egePage, ogePage, thanksPage, literaturePage } from "./pages.js?v=land209";
+import { bindApplyForm, bindRevealPhone } from "./apply.js?v=land209";
+import { EGE_TITLES } from "./ege.js?v=land209";
+import { parseRoute } from "./route.js?v=land209";
 import { accessState, currentProfile, currentUser, hasAccess, initAuth, mySolved, onAuthChange, supa } from "./supa.js";
-import { routeSubject, subjectsOf } from "./track.js?v=land208";
-import { markEgeDone, markOgeDone } from "./progress.js?v=land208";
+import { routeSubject, subjectsOf } from "./track.js?v=land209";
+import { markEgeDone, markOgeDone } from "./progress.js?v=land209";
 
 // Время студии: все даты на сайте — по Барнаулу, как в Google Календаре.
 installStudioTime();
@@ -32,18 +32,18 @@ function ensureContent() {
  * Чтобы новый раздел не ждал лишнего, load() вызывают и заранее — повторный вызов берёт готовое.
  */
 const SECTIONS = {
-  literature: () => import("./literature.js?v=land208"),
-  library: () => import("./library.js?v=land208"),
-  ege: () => import("./russian.js?v=land208"),
-  oge: () => import("./oge.js?v=land208"),
-  vpr: () => import("./vpr.js?v=land208"),
-  check: () => import("./quiz.js?v=land208"),
-  exercise: () => import("./exercises.js?v=land208"),
-  trainer: () => import("./trainers.js?v=land208"),
-  me: () => import("./account.js?v=land208"),
-  login: () => import("./account.js?v=land208"),
-  cabinet: () => import("./teacher.js?v=land208"),
-  lesson: () => import("./lessons.js?v=land208"),
+  literature: () => import("./literature.js?v=land209"),
+  library: () => import("./library.js?v=land209"),
+  ege: () => import("./russian.js?v=land209"),
+  oge: () => import("./oge.js?v=land209"),
+  vpr: () => import("./vpr.js?v=land209"),
+  check: () => import("./quiz.js?v=land209"),
+  exercise: () => import("./exercises.js?v=land209"),
+  trainer: () => import("./trainers.js?v=land209"),
+  me: () => import("./account.js?v=land209"),
+  login: () => import("./account.js?v=land209"),
+  cabinet: () => import("./teacher.js?v=land209"),
+  lesson: () => import("./lessons.js?v=land209"),
 };
 const load = (name) => SECTIONS[name]();
 
@@ -80,7 +80,7 @@ function mountHtml(html, active, opts = {}) {
   bindSkip();
   mountHelper();
   mountRobot(ensureContent);
-  if (currentUser()) import("./work-view.js?v=land208").then((m) => m.mountCheckedNote(app)).catch(() => {});
+  if (currentUser()) import("./work-view.js?v=land209").then((m) => m.mountCheckedNote(app)).catch(() => {});
   if (!(opts.preserveScroll || opts.scroll === false)) scrollToTop();
 }
 
@@ -103,7 +103,7 @@ function bindSearch(sectionId, q) {
   if (!search) return;
   search.addEventListener("input", () => {
     mountHtml(rulesIndex(content, sectionId, search.value), "rules", { scroll: false });
-    import("./rulequiz.js?v=land208").then((m) => m.markRulesIndex(app)).catch(() => {});
+    import("./rulequiz.js?v=land209").then((m) => m.markRulesIndex(app)).catch(() => {});
     bindSearch(sectionId, search.value);
     const again = app.querySelector("#rule-search");
     if (again) {
@@ -258,7 +258,7 @@ async function renderRoute(stale) {
   }
 
   if (a === "privacy" || a === "consent") {
-    const m = await import("./legal.js?v=land208");
+    const m = await import("./legal.js?v=land209");
     mountHtml(a === "privacy" ? m.privacyPage() : m.consentPage(), "legal");
     setTitle(a === "privacy" ? "Политика обработки персональных данных" : "Согласие на обработку персональных данных");
     return;
@@ -272,7 +272,7 @@ async function renderRoute(stale) {
 
   if (a === "rules") {
     mountHtml(rulesIndex(content, b || "", q), "rules");
-    import("./rulequiz.js?v=land208").then((m) => m.markRulesIndex(app)).catch(() => {});
+    import("./rulequiz.js?v=land209").then((m) => m.markRulesIndex(app)).catch(() => {});
     bindSearch(b || "", q);
     setTitle(b ? "Правила" : "Правила");
     return;
@@ -291,7 +291,7 @@ async function renderRoute(stale) {
       : {};
     mountHtml(rulePage(rule, neighbors), "rules");
     bindRulePrint();
-    import("./rulequiz.js?v=land208").then((m) => m.mountRuleQuiz(app)).catch((e) => console.warn(e));
+    import("./rulequiz.js?v=land209").then((m) => m.mountRuleQuiz(app)).catch((e) => console.warn(e));
     setTitle(rule?.title || "Правило");
     return;
   }
@@ -354,31 +354,31 @@ async function renderRoute(stale) {
     const host = app.querySelector("#trainer-root");
     if (b === "osnova") {
       setTitle("Рентген предложения");
-      const m = await import("./osnova.js?v=land208");
+      const m = await import("./osnova.js?v=land209");
       await m.mountOsnova(host, parts[2] || "");
       return;
     }
     if (b === "odnosostavnye") {
       setTitle("Кто это сделал?");
-      const m = await import("./odnosostavnye.js?v=land208");
+      const m = await import("./odnosostavnye.js?v=land209");
       await m.mountOdnosostavnye(host, parts[2] || "");
       return;
     }
     if (b === "skhemy") {
       setTitle("Чертёж предложения");
-      const m = await import("./skhemy.js?v=land208");
+      const m = await import("./skhemy.js?v=land209");
       await m.mountSkhemy(host, parts[2] || "");
       return;
     }
     if (b === "znaki") {
       setTitle("Почему здесь знак?");
-      const m = await import("./znaki.js?v=land208");
+      const m = await import("./znaki.js?v=land209");
       await m.mountZnaki(host, parts[2] || "");
       return;
     }
     if (b === "prilozheniya") {
       setTitle("Второе имя");
-      const m = await import("./prilozheniya.js?v=land208");
+      const m = await import("./prilozheniya.js?v=land209");
       await m.mountPrilozheniya(host, parts[2] || "");
       return;
     }
@@ -391,7 +391,7 @@ async function renderRoute(stale) {
   }
 
   if (a === "itog") {
-    const m = await import("./itog.js?v=land208");
+    const m = await import("./itog.js?v=land209");
     mountHtml(m.itogPage(), "itog");
     setTitle("Итоговое сочинение");
     await m.mountItog(app, parts.slice(1));
@@ -460,7 +460,7 @@ async function renderRoute(stale) {
     const box = app.querySelector("#enter-box");
     const token = b;
     history.replaceState(null, "", location.pathname + location.search + "#/enter"); // токен не остаётся в адресной строке
-    const { enterWithToken } = await import("./pseudo.js?v=land208");
+    const { enterWithToken } = await import("./pseudo.js?v=land209");
     const { currentUser: cu, currentProfile: cp, supa: sb } = await import("./supa.js");
     if (cu()) {
       const who = cp()?.full_name || "другой пользователь";
@@ -501,7 +501,7 @@ async function renderRoute(stale) {
     if ((b === "progress" || b === "report") && currentUser()) {
       mountHtml(mePage(), "me");
       setTitle(b === "report" ? "Отчёт для родителей" : "Прогресс");
-      const pg = await import("./progress-charts.js?v=land208");
+      const pg = await import("./progress-charts.js?v=land209");
       if (b === "report") await pg.mountReport(app.querySelector("#me-root"), currentUser().id);
       else await pg.mountProgress(app);
       return;
@@ -509,14 +509,14 @@ async function renderRoute(stale) {
     if (b === "work" && parts[2] && currentUser()) {
       mountHtml(mePage(), "me");
       setTitle("Проверенная работа");
-      const wv = await import("./work-view.js?v=land208");
+      const wv = await import("./work-view.js?v=land209");
       await wv.mountWorkView(app.querySelector("#me-root"), parts[2]);
       return;
     }
     if (b === "reading" && currentUser()) {
       mountHtml(mePage(), "me");
       setTitle("Список чтения");
-      const rl = await import("./reading-list.js?v=land208");
+      const rl = await import("./reading-list.js?v=land209");
       await rl.mountReadingList(app.querySelector("#me-root"), { exam: parts[2] || null });
       return;
     }
@@ -729,5 +729,5 @@ initAuth()
     render();
     syncSolved();
     // «+10», серии и финальный экран тренировки — после первой отрисовки
-    import("./session.js?v=land208").catch((err) => console.warn("session", err));
+    import("./session.js?v=land209").catch((err) => console.warn("session", err));
   });

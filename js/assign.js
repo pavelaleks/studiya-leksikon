@@ -5,15 +5,15 @@
  * #/cabinet/assign?add=<id>[,<id>…] — сразу положить задания в корзину («Назначить» в банке, «Назначить весь текст» у задания).
  */
 import { escapeHtml } from "./ui.js";
-import { fromBzInput } from "./tz.js?v=land208";
+import { fromBzInput } from "./tz.js?v=land209";
 import { humanError, supa } from "./supa.js";
-import { taskHref } from "./account.js?v=land208";
-import { SOURCES } from "./teacher.js?v=land208";
+import { taskHref } from "./account.js?v=land209";
+import { SOURCES } from "./teacher.js?v=land209";
 import {
   KIND, MODE_LABEL, TEACHER_CHECKED, bindDuePresets, bindPicker, duePresetsHtml, insertItems, pickedStudents, shortSource, snippet, targetPickerHtml,
   isTrainer, trainerLabel, trainerPickerHtml, trainerTasks,
-} from "./lessons.js?v=land208";
-import { addChipsHtml, missingFor, siblingsByPassage } from "./passage-set.js?v=land208";
+} from "./lessons.js?v=land209";
+import { addChipsHtml, missingFor, siblingsByPassage } from "./passage-set.js?v=land209";
 
 const BASKET = "lx-assign-basket";
 const FIELDS = "id, source, bank_file, source_ref, task_no, topic, answer_mode, list_item, is_published, is_own, passage_id";

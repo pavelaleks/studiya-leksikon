@@ -2887,3 +2887,31 @@ a.ps-no:hover { border-color: var(--accent); }
 .tg-home-text span { color: var(--ink-soft); line-height: 1.45; }
 .tg-home.is-ok { border-color: var(--ok); background: var(--ok-bg); }
 @media (max-width: 560px) { .tg-home .btn { width: 100%; justify-content: center; } }
+
+/* ---------- Шпаргалка преподавателя ---------- */
+.t-hide .t-solution, .t-hide .cheat { display: none; }
+.t-hidebar { margin: 14px 0 0; text-align: right; }
+.t-hidebar .linklike { min-height: 36px; font-size: 0.9rem; }
+.cheat { margin: 16px 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.cheat > summary { cursor: pointer; font-weight: 750; }
+.cheat-tabs { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0 12px; border-bottom: 1px solid var(--line); }
+.cheat-tabs button { position: relative; min-height: 44px; margin-bottom: -1px; padding: 6px 0; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--ink-soft); font: inherit; font-weight: 650; cursor: pointer; }
+.cheat-tabs button:hover { color: var(--ink); }
+.cheat-tabs button[aria-selected="true"] { border-color: var(--accent); color: var(--ink); }
+.cheat-tabs .has-note::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+.cheat-pane { max-height: min(70vh, 720px); overflow-y: auto; overscroll-behavior: contain; }
+.cheat-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.cheat-chips .ps-chip { min-height: 36px; text-align: left; }
+.cheat-chips .ps-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--card); }
+.cheat-title { margin: 6px 0 10px; font-size: 1.2rem; }
+.cheat .theory-block { margin: 14px 0; }
+.cheat .theory-block h4 { margin: 0 0 6px; font-size: 1rem; }
+.cheat .theory-block.is-hit { padding: 12px 14px; border-radius: 12px; background: var(--accent-soft); }
+.cheat-rest { margin: 12px 0; }
+.cheat-rest > summary { cursor: pointer; padding: 8px 0; color: var(--accent); font-weight: 650; }
+.cheat .th-body h3:first-child, .cheat .th-body h2:first-child { margin-top: 4px; }
+.cheat-found { margin-top: 12px; }
+.cheat-hit { display: grid; gap: 2px; width: 100%; min-height: 44px; padding: 10px 2px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.cheat-hit:hover b { color: var(--accent); }
+.cheat-hit span { color: var(--ink-soft); font-size: 0.9rem; }
+.cheat-note { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; line-height: 1.5; resize: vertical; }

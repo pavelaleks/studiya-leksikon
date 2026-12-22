@@ -5,8 +5,8 @@
  *  - письменная работа: черновик, фото, сдача на проверку, оценка.
  */
 import { escapeHtml } from "./ui.js";
-import { mountPassageSet } from "./passage-set.js?v=land208";
-import { downloadCanvas, markedTextHtml, marksListHtml, renderPhoto, studentReviewHtml } from "./review.js?v=land208";
+import { mountPassageSet } from "./passage-set.js?v=land209";
+import { downloadCanvas, markedTextHtml, marksListHtml, renderPhoto, studentReviewHtml } from "./review.js?v=land209";
 import {
   accessState,
   currentUser,
@@ -25,6 +25,11 @@ const STATUS_TEXT = {
   returned: "Возвращена на доработку",
   graded: "Проверена",
 };
+
+// Преподаватель скрыл подсказки (показывает свой экран) — ставим класс до того, как ответ появится на странице.
+try {
+  if (localStorage.getItem("leksikon-teacher-hidden") === "1") document.documentElement.classList.add("t-hide");
+} catch {}
 
 /* ------------------------------------------------------------------ */
 /* Доступ                                                              */
@@ -106,12 +111,24 @@ export function checkBlockHtml({ label, placeholder = "Введите ответ
     <div id="pr-solution"></div>`;
 }
 
+/** Шпаргалка преподавателя и кнопка «скрыть» — отдельный модуль, ученикам он даже не загружается. */
+export async function mountTeacherCheat(holder, problem, solution) {
+  if (accessState() !== "teacher") return;
+  try {
+    const { mountCheatsheet } = await import("./cheatsheet.js?v=land209");
+    await mountCheatsheet(holder, problem._tid, { question: problem.questionHtml, solution });
+  } catch (err) {
+    console.warn("Шпаргалка не загрузилась", err);
+  }
+}
+
 /** Преподавателю разбор и ответ открыты сразу — без попытки. Ученикам этот блок не показывается. */
 async function teacherSolution(holder, problem, sanitize, item, title = "Ответ и разбор") {
   if (accessState() !== "teacher" || !holder || !problem?._tid) return;
   try {
     const res = await showSolution(problem._tid, item?.id || null);
     if (!res || res.locked) return;
+    mountTeacherCheat(holder, problem, res.solution);
     const answer = res.answer ? `<p class="pr-answer-key"><strong>Ответ:</strong> ${escapeHtml(String(res.answer).replace(/\|/g, " или "))}</p>` : "";
     const body = res.solution ? `<div class="lit-html">${sanitize(res.solution)}</div>` : "";
     if (!answer && !body) return;

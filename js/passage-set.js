@@ -7,9 +7,9 @@
  * Связь хранится в базе: tasks.passage_id.
  */
 import { escapeHtml } from "./ui.js";
-import { EXAMS } from "./exams.js?v=land208";
-import { chooseSets } from "./task-pick.js?v=land208";
-import { TRACK_HREF } from "./track.js?v=land208";
+import { EXAMS } from "./exams.js?v=land209";
+import { chooseSets } from "./task-pick.js?v=land209";
+import { TRACK_HREF } from "./track.js?v=land209";
 import { accessState, currentUser, humanError, supa } from "./supa.js";
 
 const WRITTEN = new Set(["open", "essay"]);
