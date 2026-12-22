@@ -2,17 +2,18 @@
  * #/cabinet/assign — «Найти и назначить»: поиск по всей базе заданий (любой экзамен, любой тип)
  * и назначение выбранных заданий группе и/или ученикам — новым заданием или в уже открытое занятие.
  * Выбранное копится в «корзине» (sessionStorage) между поисками: можно собрать задания из разных разделов.
- * #/cabinet/assign?add=<task id> — сразу положить задание в корзину (кнопка «Назначить» в банке).
+ * #/cabinet/assign?add=<id>[,<id>…] — сразу положить задания в корзину («Назначить» в банке, «Назначить весь текст» у задания).
  */
 import { escapeHtml } from "./ui.js";
-import { fromBzInput } from "./tz.js?v=land207";
+import { fromBzInput } from "./tz.js?v=land208";
 import { humanError, supa } from "./supa.js";
-import { taskHref } from "./account.js?v=land207";
-import { SOURCES } from "./teacher.js?v=land207";
+import { taskHref } from "./account.js?v=land208";
+import { SOURCES } from "./teacher.js?v=land208";
 import {
   KIND, MODE_LABEL, TEACHER_CHECKED, bindDuePresets, bindPicker, duePresetsHtml, insertItems, pickedStudents, shortSource, snippet, targetPickerHtml,
   isTrainer, trainerLabel, trainerPickerHtml, trainerTasks,
-} from "./lessons.js?v=land207";
+} from "./lessons.js?v=land208";
+import { addChipsHtml, missingFor, siblingsByPassage } from "./passage-set.js?v=land208";
 
 const BASKET = "lx-assign-basket";
 const FIELDS = "id, source, bank_file, source_ref, task_no, topic, answer_mode, list_item, is_published, is_own, passage_id";
@@ -87,13 +88,12 @@ async function search({ text, source, no, mode, own }) {
 export async function assignView(host, render) {
   const params = new URLSearchParams(location.hash.split("?")[1] || "");
   let basket = loadBasket();
-  const addId = Number(params.get("add"));
-  if (addId && !basket.some((b) => b.id === addId)) {
-    const { data: t } = await supa.from("tasks").select(FIELDS).eq("id", addId).maybeSingle();
-    if (t) {
-      basket.push({ id: t.id, label: label(t), mode: t.answer_mode, ref: t.source_ref, href: taskHref(t) });
-      saveBasket(basket);
-    }
+  const toBasket = (t) => ({ id: t.id, label: label(t), mode: t.answer_mode, ref: t.source_ref, href: taskHref(t) });
+  const addIds = String(params.get("add") || "").split(",").map(Number).filter((n) => n && !basket.some((b) => b.id === n));
+  if (addIds.length) {
+    const { data } = await supa.from("tasks").select(FIELDS).in("id", addIds);
+    addIds.map((n) => (data || []).find((t) => t.id === n)).filter(Boolean).forEach((t) => basket.push(toBasket(t)));
+    saveBasket(basket);
   }
   const [{ data: groups }, { data: students }, { data: lessons }] = await Promise.all([
     supa.from("groups").select("id, title").eq("archived", false).order("title"),
@@ -137,6 +137,7 @@ export async function assignView(host, render) {
   const resultsBox = host.querySelector("#as-results");
   const basketBox = host.querySelector("#as-basket");
   let found = [];
+  let sets = new Map(); // задания к тем же текстам, что у найденных
   let facet = "";
 
   const inBasket = (id) => basket.some((b) => b.id === id);
@@ -170,6 +171,7 @@ export async function assignView(host, render) {
               <strong>${escapeHtml(label(t))} · <a href="${taskHref(t)}" target="_blank" rel="noopener">${isTrainer(t) ? "открыть" : `№ ${escapeHtml(String(t.source_ref))}`}</a>${t.is_published || isTrainer(t) ? "" : ' <span class="chip">черновик</span>'}</strong>
               <span>${escapeHtml(snippet(t, 260))}</span>
               <span class="muted">${escapeHtml(MODE_LABEL[t.answer_mode] || t.answer_mode)}${TEACHER_CHECKED.has(t.answer_mode) ? " · проверяете вы" : " · проверяет сайт"}</span>
+              ${t.passage_id ? addChipsHtml(missingFor(t, sets, inBasket)) : ""}
             </span>
             <button type="button" class="btn ${inBasket(t.id) ? "secondary" : ""}" data-toggle="${t.id}">${inBasket(t.id) ? "✓ Выбрано" : "+ Выбрать"}</button>
           </div>`
@@ -185,7 +187,21 @@ export async function assignView(host, render) {
       b.addEventListener("click", () => {
         const id = Number(b.dataset.toggle);
         const t = found.find((x) => x.id === id);
-        basket = inBasket(id) ? basket.filter((x) => x.id !== id) : [...basket, { id, label: label(t), mode: t.answer_mode, ref: t.source_ref, href: taskHref(t) }];
+        basket = inBasket(id) ? basket.filter((x) => x.id !== id) : [...basket, toBasket(t)];
+        saveBasket(basket);
+        drawResults();
+        drawBasket();
+      })
+    );
+    // «+ № 3»: само задание и остальные к его тексту — в списке рядом
+    resultsBox.querySelectorAll("[data-ps-add]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const own = found.find((x) => x.id === Number(b.closest(".lit-item").querySelector("[data-toggle]").dataset.toggle));
+        const near = sets.get(own.passage_id) || [];
+        const ids = b.dataset.psAdd.split(",").map(Number);
+        const add = [own, ...near.filter((t) => ids.includes(t.id))].filter((t) => !inBasket(t.id)).sort((x, y) => x.task_no - y.task_no);
+        const last = basket.reduce((k, x, i) => (x.id === own.id || near.some((t) => t.id === x.id) ? i : k), basket.length - 1);
+        basket.splice(last + 1, 0, ...add.map(toBasket));
         saveBasket(basket);
         drawResults();
         drawBasket();
@@ -357,6 +373,7 @@ export async function assignView(host, render) {
     resultsBox.innerHTML = `<p class="muted">Ищем…</p>`;
     try {
       found = await search(opts);
+      sets = await siblingsByPassage(found.map((t) => t.passage_id), FIELDS).catch(() => new Map());
       facet = "";
       drawResults();
     } catch (err) {

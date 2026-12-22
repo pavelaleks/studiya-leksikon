@@ -2858,3 +2858,32 @@ body.is-sheet .lr-root, body.is-reading .lr-root { display: none; }
 .lit-item-body .l-who-chips { display: flex; margin-top: 6px; }
 .lit-item-body .l-who-chip { display: inline-flex; margin-top: 0; }
 .lit-item-body .l-who-chip small { display: inline; margin: 0; }
+
+/* ---------- Задания к одному тексту ---------- */
+.ps-box { margin: 18px 0 4px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.ps-box.is-hot { border-color: var(--accent); background: var(--accent-soft); }
+.ps-title { margin: 0 0 10px; }
+.ps-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ps-no { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font-weight: 700; text-decoration: none; }
+a.ps-no:hover { border-color: var(--accent); }
+.ps-no small { font-weight: 500; color: var(--ink-soft); }
+.ps-no.is-here { border: 2px solid var(--accent); }
+.ps-no.is-done { background: var(--ok-bg); color: var(--ok); }
+.ps-next { margin-left: auto; }
+.ps-add, .lit-item-body .ps-add { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 6px; font-size: 0.86rem; }
+.lit-item-body .ps-add span { margin: 0; }
+.ps-chip { padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--accent); font: inherit; font-weight: 650; cursor: pointer; }
+.ps-chip:hover { border-color: var(--accent); }
+.ps-chip:disabled { opacity: 0.5; cursor: default; }
+.ps-hints p { margin: 8px 0 0; font-size: 0.92rem; }
+.lit-item-body strong .ps-same { display: inline-block; margin: 0 0 0 4px; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 0.78rem; font-weight: 600; }
+.l-results .lit-item { grid-template-columns: auto minmax(0, 1fr) auto; }
+.l-pick-note { margin: 0 0 12px; padding: 10px 14px; border-left: 4px solid var(--gold); border-radius: 8px; background: var(--surface); line-height: 1.5; }
+
+/* ---------- Подключить Telegram: карточка на главной ученика ---------- */
+.tg-home { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin: 0 0 18px; padding: 16px 18px; border: 2px solid var(--accent); border-radius: 16px; background: var(--accent-soft); }
+.tg-home-text { flex: 1 1 260px; display: grid; gap: 4px; }
+.tg-home-text strong { font-size: 1.08rem; }
+.tg-home-text span { color: var(--ink-soft); line-height: 1.45; }
+.tg-home.is-ok { border-color: var(--ok); background: var(--ok-bg); }
+@media (max-width: 560px) { .tg-home .btn { width: 100%; justify-content: center; } }

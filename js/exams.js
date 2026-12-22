@@ -7,6 +7,7 @@
  * Время можно поменять в каждой работе: если расписание изменится, поправьте EXAMS ниже.
  */
 import { escapeHtml } from "./ui.js";
+import { bestOf, chooseSets, taskUsage } from "./task-pick.js?v=land208";
 import { humanError, saveWork, supa, myWorkFor } from "./supa.js";
 
 export const EXAMS = {
@@ -38,8 +39,8 @@ export const EXAMS = {
     minutes: 90,
     note: "как на проверочной работе — 90 минут",
     numbers: range(1, 12),
-    // все задания ВПР — по одному тексту
-    groups: [range(1, 12)],
+    // два текста: списывание и разборы 1–7, понимание текста 8–12
+    groups: [range(1, 7), range(8, 12)],
     written: [1, 6, 7, 11, 12],
     writtenDefault: true,
     minutesNoWriting: 45,
@@ -86,20 +87,13 @@ export function durationText(min) {
   return [h ? `${h} ч` : "", m ? `${m} мин` : ""].filter(Boolean).join(" ");
 }
 
-const shuffle = (arr) => {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-};
-
 /**
  * Собрать вариант: по одному заданию на номер; номера с общим текстом — из одного исходного варианта.
- * Предпочитаем задания, которые никто из учеников ещё не решал. Возвращает [{id, task_no}].
+ * Предпочитаем задания, которых ученики ещё не решали и не получали; повторы помечены. Возвращает [{id, task_no, no, repeat}].
  */
-export async function composeVariant(code, studentIds = []) {
+export async function composeVariant(code, studentIds = [], groupId = null, lessonId = null) {
+  const usagePromise = taskUsage(studentIds, groupId, lessonId);
+  usagePromise.catch(() => {}); // ошибку покажет await ниже
   const ex = EXAMS[code];
   const files = ex.numbers.map(ex.bank);
   const rows = [];
@@ -110,56 +104,19 @@ export async function composeVariant(code, studentIds = []) {
       .eq("source", code)
       .in("bank_file", files)
       .eq("is_published", true)
+      .order("id")
       .range(from, from + 999);
     if (error) throw humanError(error);
     rows.push(...data);
     if (data.length < 1000) break;
   }
-  let seen = new Set();
-  if (studentIds.length) {
-    const { data } = await supa.from("attempts").select("task_id").in("student_id", studentIds).limit(20000);
-    seen = new Set((data || []).map((r) => r.task_id));
-  }
-  const byNo = new Map(ex.numbers.map((n) => [n, rows.filter((r) => r.task_no === n)]));
-  const pick = (list) => {
-    const fresh = list.filter((r) => !seen.has(r.id));
-    const pool = fresh.length ? fresh : list;
-    return pool[Math.floor(Math.random() * pool.length)];
-  };
-  const chosen = new Map();
-  for (const group of ex.groups) {
-    const passages = new Map();
-    rows
-      .filter((r) => group.includes(r.task_no) && r.passage_id)
-      .forEach((r) => {
-        if (!passages.has(r.passage_id)) passages.set(r.passage_id, new Map());
-        const m = passages.get(r.passage_id);
-        if (!m.has(r.task_no)) m.set(r.task_no, []);
-        m.get(r.task_no).push(r);
-      });
-    const full = [...passages.entries()].filter(([, m]) => group.every((n) => m.has(n)));
-    // если полного набора нет (например, 23–26 без 27) — берём самый полный
-    const best = full.length
-      ? full
-      : [...passages.entries()].sort((a, b) => b[1].size - a[1].size).slice(0, 20);
-    const freshFirst = shuffle(best).sort(
-      (a, b) =>
-        [...a[1].values()].flat().filter((r) => seen.has(r.id)).length -
-        [...b[1].values()].flat().filter((r) => seen.has(r.id)).length
-    );
-    const [, m] = freshFirst[0] || [null, new Map()];
-    group.forEach((n) => {
-      if (m.has(n)) chosen.set(n, pick(m.get(n)));
-    });
-  }
-  ex.numbers.forEach((n) => {
-    if (!chosen.has(n) && byNo.get(n)?.length) chosen.set(n, pick(byNo.get(n)));
-  });
-  return ex.numbers.filter((n) => chosen.has(n)).map((n) => ({ id: chosen.get(n).id, task_no: n }));
+  const pool = rows.map((r) => ({ ...r, no: r.task_no }));
+  const tasks = chooseSets({ pool, nos: ex.numbers, groups: ex.groups, per: 1, usage: await usagePromise, whole: true });
+  return tasks.sort((a, b) => a.no - b.no);
 }
 
 /** Заменить одно задание варианта на другое того же номера (с тем же текстом, если он общий). */
-export async function alternativeTask(code, taskNo, passageId, excludeIds) {
+export async function alternativeTask(code, taskNo, passageId, excludeIds, usage = new Map()) {
   let q = supa.from("tasks").select("id, passage_id").eq("source", code).eq("task_no", taskNo).eq("is_published", true).limit(500);
   const ex = EXAMS[code];
   const shared = ex?.groups.some((g) => g.includes(taskNo));
@@ -168,7 +125,7 @@ export async function alternativeTask(code, taskNo, passageId, excludeIds) {
   const { data, error } = await q;
   if (error) throw humanError(error);
   const pool = (data || []).filter((r) => !excludeIds.includes(r.id));
-  return pool.length ? pool[Math.floor(Math.random() * pool.length)].id : null;
+  return bestOf(pool, usage)?.id ?? null;
 }
 
 /* ------------------------------------------------------------------ */

@@ -3,8 +3,8 @@
 // Главное правило: знак засчитан, только если верно названа причина.
 // Банк и разметка — znaki-data.js, ход раунда и память — trainer-core.js, вид — css/scene.css (классы zn-).
 import { escapeHtml } from "./ui.js";
-import { LEVELS, R } from "./znaki-data.js?v=land207";
-import { createTrainer, rand } from "./trainer-core.js?v=land207";
+import { LEVELS, R } from "./znaki-data.js?v=land208";
+import { createTrainer, rand } from "./trainer-core.js?v=land208";
 
 const ROUND = { 1: 10, 2: 8, 3: 8, 4: 8, 5: 9, 6: 10, 7: 5, 8: 5 };
 const SKILLS = {

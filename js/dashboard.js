@@ -4,8 +4,9 @@
  * Очки начисляет сервер (таблица xp_events), здесь — только показ и подсказки.
  */
 import { escapeHtml } from "./ui.js";
-import { currentTrack } from "./track.js?v=land207";
-import { EXAMS, autoNumbers, composeVariant, durationText } from "./exams.js?v=land207";
+import { currentTrack } from "./track.js?v=land208";
+import { groupOf } from "./passage-set.js?v=land208";
+import { EXAMS, autoNumbers, composeVariant, durationText } from "./exams.js?v=land208";
 import { currentUser, humanError, supa } from "./supa.js";
 
 const LEVELS = [
@@ -414,17 +415,54 @@ async function buildDaily(code, d) {
   }
   const { data: solved } = await supa.from("attempts").select("task_id").eq("student_id", currentUser().id).eq("is_correct", true).limit(5000);
   const done = new Set((solved || []).map((r) => r.task_id));
-  for (const [n, why] of plan) {
+  const covered = new Set(); // номера, уже взятые вместе с чужим текстом
+  for (const [n, why, last] of plan) {
     if (picked.length >= 10) break;
+    if (covered.has(n)) continue;
     const { data } = await supa
       .from("tasks")
-      .select("id, source, bank_file, source_ref, task_no, answer_mode")
+      .select("id, source, bank_file, source_ref, task_no, answer_mode, passage_id")
       .eq("source", code)
       .eq("bank_file", ex.bank(n))
       .not("answer_mode", "in", "(open,essay)")
       .limit(300);
     const pool = (data || []).filter((t) => !done.has(t.id));
-    if (pool.length) take({ ...pool[Math.floor(Math.random() * pool.length)], why });
+    if (!pool.length) continue;
+    // задание к тексту — сразу и остальные к нему: читать один раз, как на экзамене
+    const mates = groupOf(code, n).filter((x) => x !== n && autoNos.includes(x) && !covered.has(x));
+    const tries = pool.sort(() => Math.random() - 0.5).slice(0, mates.length ? 12 : 1);
+    const texts = [...new Set(tries.map((t) => t.passage_id).filter(Boolean))];
+    if (!mates.length || !texts.length) {
+      take({ ...tries[0], why });
+      covered.add(n);
+      continue;
+    }
+    const { data: near } = await supa
+      .from("tasks")
+      .select("id, source, bank_file, source_ref, task_no, answer_mode, passage_id")
+      .in("passage_id", texts)
+      .in("bank_file", mates.map((x) => ex.bank(x)))
+      .not("answer_mode", "in", "(open,essay)")
+      .order("task_no")
+      .limit(1000);
+    // из нескольких текстов — тот, к которому нерешённых заданий больше всего
+    let best = null;
+    for (const t of tries) {
+      const free = (near || []).filter((x) => t.passage_id && x.passage_id === t.passage_id && !done.has(x.id) && !picked.some((p) => p.id === x.id));
+      const set = mates.map((m) => free.find((x) => x.task_no === m)).filter(Boolean);
+      if (!best || set.length > best.set.length) best = { t, set };
+    }
+    // весь набор уже не помещается в десятку — откладываем: возьмём, если останется место
+    if (!last && picked.length + best.set.length + 1 > 10) {
+      plan.push([n, why, true]);
+      continue;
+    }
+    take({ ...best.t, why });
+    covered.add(n);
+    best.set.forEach((x) => {
+      take({ ...x, why: `к тому же тексту, что и задание ${n}` });
+      covered.add(x.task_no);
+    });
   }
   return picked.slice(0, 10);
 }
@@ -476,7 +514,7 @@ export async function mountDaily(root, d, profile) {
   try {
     localStorage.setItem(`daily-done-${currentUser()?.id}-${today}`, JSON.stringify(list.filter((t) => solvedToday(t.id)).map((t) => t.id)));
   } catch {}
-  import("./session.js?v=land207").then((m) => m.maybeCelebrateDaily(doneN, list.length)).catch(() => {});
+  import("./session.js?v=land208").then((m) => m.maybeCelebrateDaily(doneN, list.length)).catch(() => {});
   host.querySelector("#daily-new").addEventListener("click", () => {
     try {
       localStorage.removeItem(dailyKey());

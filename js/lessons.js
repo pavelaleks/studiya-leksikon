@@ -3,18 +3,20 @@
  *  Преподаватель: #/cabinet/lessons — список и создание; #/cabinet/lesson/:id — конструктор и живая таблица.
  *  Ученик: #/lesson/:id — задания урока; #/lesson/:id/:item — одно задание с проверкой по правилам урока.
  */
-import { bz, bzDayStart, fromBz, fromBzInput, toBzInput } from "./tz.js?v=land207";
+import { bz, bzDayStart, fromBz, fromBzInput, toBzInput } from "./tz.js?v=land208";
 import { BASE } from "./config.js";
 import { escapeHtml } from "./ui.js";
-import { loadRealNames, realNameOf, realNamesShown } from "./realnames.js?v=land207";
-import { taskHref } from "./account.js?v=land207";
-import { bindCheck, bindWritten, checkBlockHtml, writtenBlockHtml } from "./practice.js?v=land207";
-import { SOURCES, bankFiles } from "./teacher.js?v=land207";
+import { loadRealNames, realNameOf, realNamesShown } from "./realnames.js?v=land208";
+import { taskHref } from "./account.js?v=land208";
+import { bindCheck, bindWritten, checkBlockHtml, writtenBlockHtml } from "./practice.js?v=land208";
+import { SOURCES, bankFiles } from "./teacher.js?v=land208";
 import { currentUser, humanError, showSolution, supa } from "./supa.js";
-import { nextLessonFor } from "./calendar.js?v=land207";
+import { nextLessonFor } from "./calendar.js?v=land208";
 import {
   EXAMS, alternativeTask, bindIntro, bindTimer, composeVariant, durationText, examState, finishExam, introHtml, resultsHtml, timerHtml,
-} from "./exams.js?v=land207";
+} from "./exams.js?v=land208";
+import { repeatNote, taskUsage } from "./task-pick.js?v=land208";
+import { addChipsHtml, missingFor, pickBySets, setHints, siblingsByPassage } from "./passage-set.js?v=land208";
 
 export const KIND = { classwork: "в классе", homework: "домашнее", test: "контрольная" };
 export const REVEAL = {
@@ -383,6 +385,24 @@ async function groupMemberIds(groupId) {
   if (!groupId) return [];
   const { data } = await supa.from("group_members").select("student_id").eq("group_id", groupId);
   return (data || []).map((r) => r.student_id);
+}
+
+/** Предупреждение о повторах переживает перерисовку страницы: показывается один раз над заданиями. */
+const noteKey = (lessonId) => `lx-pick-note-${lessonId}`;
+function keepNote(lessonId, text) {
+  try {
+    if (text) sessionStorage.setItem(noteKey(lessonId), text);
+    else sessionStorage.removeItem(noteKey(lessonId));
+  } catch {}
+}
+function takeNote(lessonId) {
+  try {
+    const text = sessionStorage.getItem(noteKey(lessonId)) || "";
+    sessionStorage.removeItem(noteKey(lessonId));
+    return text;
+  } catch {
+    return "";
+  }
 }
 
 export async function insertItems(lessonId, tasks, opts, startPos = 0) {
@@ -969,8 +989,9 @@ export async function lessonsListView(host, render) {
       if (code && f.get("compose")) {
         st.textContent = "Собираем вариант…";
         const roster = [...new Set([...(await groupMemberIds(groupId)), ...picked])];
-        const tasks = await composeVariant(code, roster);
+        const tasks = await composeVariant(code, roster, groupId, lesson.id);
         await insertItems(lesson.id, tasks, { kind: "test" });
+        keepNote(lesson.id, repeatNote(tasks));
       }
       if (wtype) {
         const task = chosen;
@@ -1125,7 +1146,7 @@ function boardHtml({ lesson, items, students, sessions }, { attempts, works, run
     <p class="muted">${lesson.kind === "written" ? "«сдано» — ждёт проверки (нажмите, чтобы проверить), число — поставленный балл, «дораб.» — вернули на доработку, «поздно» — сдано после срока, · — ещё не сдал. Таблица обновляется сама.</p>" : `${lesson.kind === "lesson" ? "✓ — решено (маленькая цифра — сколько было попыток), ✗ — пока неверно" : "✓ / ✗ — последний сохранённый ответ ученика (ученик результат пока не видит, если вы его не открыли)"}, · — не отвечал. Наведите на клетку, чтобы увидеть ответы.${items.some((i) => isTrainer(i.tasks)) ? " У тренажёра в клетке лучший раунд: 8/10 — верно с первого раза; зелёная, когда ступень пройдена (от 70 %)." : ""} Таблица обновляется сама.</p>`}`;
 }
 
-function itemsTableHtml(items, lesson) {
+function itemsTableHtml(items, lesson, sets = new Map()) {
   if (!items.length) return `<p class="muted">Заданий пока нет. Добавьте их вручную или автоподбором ниже.</p>`;
   const sel = (name, map, value) =>
     `<select data-f="${name}">${Object.entries(map).map(([k, v]) => `<option value="${k}" ${k === value ? "selected" : ""}>${v}</option>`).join("")}</select>`;
@@ -1141,7 +1162,8 @@ function itemsTableHtml(items, lesson) {
           <td>${i + 1}</td>
           <td><a href="${taskHref(it.tasks)}" target="_blank">${isTrainer(it.tasks) ? escapeHtml(trainerLabel(it.tasks)) : `${shortSource(it.tasks?.source)} № ${it.tasks?.task_no ?? ""} · ${escapeHtml(String(it.tasks?.source_ref || ""))}`}</a>
               ${it.tasks?.is_published || isTrainer(it.tasks) ? "" : ' <span class="badge">не в банке</span>'}
-              <br><small class="muted">${escapeHtml(snippet(it.tasks))}</small></td>
+              <br><small class="muted">${escapeHtml(snippet(it.tasks))}</small>
+              ${firstOfText(items, i) ? addChipsHtml(missingFor(it.tasks, sets, (tid) => items.some((x) => x.task_id === tid))) : ""}</td>
           ${
             isWork
               ? ""
@@ -1168,6 +1190,12 @@ function itemsTableHtml(items, lesson) {
         .join("")}</tbody>
     </table></div>`;
 }
+
+/** Первое задание работы с этим текстом: у следующих кнопки «к этому же тексту» не повторяем. */
+const firstOfText = (items, i) => {
+  const pid = items[i].tasks?.passage_id;
+  return Boolean(pid) && items.findIndex((x) => x.tasks?.passage_id === pid) === i;
+};
 
 function numbersHtml(files) {
   return files
@@ -1201,9 +1229,10 @@ async function addPanelHtml(lesson, defaults) {
         <form id="l-auto" class="stack">
           <label>Экзамен<select name="source">${srcOpts(SOURCES[source] ? source : "ege-rus")}</select></label>
           <div><p class="l-label">Номера заданий <button type="button" class="linklike" id="l-num-all">все</button> · <button type="button" class="linklike" id="l-num-none">снять</button></p>
-            <div class="l-nums" id="l-nums">${numbersHtml(files)}</div></div>
+            <div class="l-nums" id="l-nums">${numbersHtml(files)}</div>
+            <div id="l-num-sets" class="ps-hints" aria-live="polite"></div></div>
           <label>Сколько на каждый номер<input type="number" name="per" min="1" max="20" value="1" style="width:90px" /></label>
-          <label class="t-inline"><input type="checkbox" name="fresh" checked /> только ещё не отработанные с этими учениками</label>
+          <label class="t-inline"><input type="checkbox" name="fresh" checked /> сначала новые для этих учеников (не решали и не задавали)</label>
           <button class="btn" type="submit">Подобрать и добавить</button>
           ${lesson.exam_code ? `<button class="btn secondary" type="button" id="l-recompose">Пересобрать полный вариант ${escapeHtml(EXAMS[lesson.exam_code].title)}</button>` : ""}
           <p class="lit-result" id="l-auto-status"></p>
@@ -1249,6 +1278,7 @@ export async function lessonEditView(host, render, id) {
   const state = await loadLesson(id);
   if (!state) return render(`<div class="empty">Не найдено. <a href="#/cabinet/lessons">К занятиям</a></div>`);
   const { lesson } = state;
+  const pickNote = takeNote(id);
   const isWork = lesson.kind !== "lesson";
   const isWritten = lesson.kind === "written";
   const isTimed = isWork && !isWritten;
@@ -1258,9 +1288,12 @@ export async function lessonEditView(host, render, id) {
     : isWork
     ? { kind: "test", reveal: "after_due", attempts: null }
     : { reveal: "after_correct", attempts: 3, ...JSON.parse(sessionStorage.getItem("lesson-defaults") || "{}"), kind: "classwork" };
-  const [{ data: groups }, { data: allStudents }] = await Promise.all([
+  // к текстам занятия могут быть и другие задания — предложим добавить их (в экзамене состав уже полный)
+  const canExtend = lesson.kind === "lesson" || lesson.kind === "test";
+  const [{ data: groups }, { data: allStudents }, sets] = await Promise.all([
     supa.from("groups").select("id, title").eq("archived", false).order("title"),
     supa.from("profiles").select("id, full_name, email").neq("role", "teacher").eq("status", "active").order("full_name"),
+    canExtend ? siblingsByPassage(state.items.map((i) => i.tasks?.passage_id)).catch(() => new Map()) : new Map(),
   ]);
   const who = [lesson.groups?.title ? `группа «${lesson.groups.title}»` : "", state.assigneeIds.size ? `${state.assigneeIds.size} уч. отдельно` : "", lesson.profiles?.full_name || ""]
     .filter(Boolean)
@@ -1311,7 +1344,7 @@ export async function lessonEditView(host, render, id) {
       </details>
     </section>
     <section class="me-section"><h2>Ход работы <span class="live-dot" id="l-live" title="обновляется в реальном времени"></span></h2><div id="l-board"><p class="muted">Загружаем…</p></div></section>
-    <section class="me-section"><h2>Задания · ${state.items.length}</h2><div id="l-items">${itemsTableHtml(state.items, lesson)}</div></section>
+    <section class="me-section"><h2>Задания · ${state.items.length}</h2>${pickNote ? `<p class="l-pick-note" role="status">⚠️ ${escapeHtml(pickNote)}</p>` : ""}<div id="l-items">${itemsTableHtml(state.items, lesson, sets)}</div></section>
     <section class="me-section"><h2>Добавить задания</h2>${await addPanelHtml(lesson, defaults)}</section>
     <section class="me-section">
       <h2>Скопировать</h2>
@@ -1462,7 +1495,7 @@ export async function lessonEditView(host, render, id) {
           }
           const alt = isWritten
             ? (await pickWrittenTask(it.tasks.source, it.tasks.task_no, rosterIds, items.map((x) => x.task_id), lesson.group_id))?.id
-            : await alternativeTask(lesson.exam_code, it.tasks.task_no, it.tasks.passage_id, items.map((x) => x.task_id));
+            : await alternativeTask(lesson.exam_code, it.tasks.task_no, it.tasks.passage_id, items.map((x) => x.task_id), await taskUsage(rosterIds, lesson.group_id, id));
           if (!alt) return alert("Другого подходящего задания в банке нет.");
           const { error } = await supa.from("lesson_items").update({ task_id: alt }).eq("id", itemId);
           if (error) return alert(humanError(error).message);
@@ -1504,6 +1537,32 @@ export async function lessonEditView(host, render, id) {
       alert(err.message);
     }
   };
+  // «К этому же тексту: + № 3» — встаёт сразу за последним заданием этого текста
+  host.querySelectorAll("#l-items [data-ps-add]").forEach((b) =>
+    b.addEventListener("click", async () => {
+      const ids = b.dataset.psAdd.split(",").map(Number);
+      const tasks = [...sets.values()].flat().filter((t) => ids.includes(t.id));
+      const pid = tasks[0]?.passage_id;
+      host.querySelectorAll("#l-items [data-ps-add]").forEach((x) => (x.disabled = true));
+      try {
+        await insertItems(id, tasks, readDefaults(), items.length);
+        const { data: now, error } = await supa.from("lesson_items").select("id, task_id, position").eq("lesson_id", id).order("position").order("added_at");
+        if (error) throw humanError(error);
+        const added = now.filter((x) => ids.includes(x.task_id));
+        const order = now.filter((x) => !ids.includes(x.task_id));
+        const last = Math.max(...order.map((x, k) => (items.find((it) => it.id === x.id)?.tasks?.passage_id === pid ? k : -1)));
+        order.splice(last + 1, 0, ...added);
+        const res = await Promise.all(
+          order.map((x, k) => (x.position === k + 1 ? null : supa.from("lesson_items").update({ position: k + 1 }).eq("id", x.id)))
+        );
+        const bad = res.find((r) => r?.error);
+        if (bad) throw humanError(bad.error);
+      } catch (err) {
+        alert(err.message);
+      }
+      reload();
+    })
+  );
   // Ступени тренажёров
   const trBox = host.querySelector("#l-trainers");
   if (trBox) {
@@ -1542,7 +1601,8 @@ export async function lessonEditView(host, render, id) {
     }
     return out;
   };
-  const workedBadge = (list) => {
+  const workedBadge = (list, given) => {
+    if (!list?.length && given) return `<span class="l-worked">уже задавали, ещё не решали</span>`;
     if (!list?.length) return `<span class="l-fresh">ещё не решали</span>`;
     return `<span class="l-worked">уже решали: ${list
       .map((x) => `${escapeHtml(nameOf.get(x.sid) || "ученик")} ${x.ok === null ? "(сдано)" : x.ok ? "✓" : "✗"}`)
@@ -1554,15 +1614,37 @@ export async function lessonEditView(host, render, id) {
   const autoStatus = host.querySelector("#l-auto-status");
   const autoSrc = auto.querySelector('[name="source"]');
   const nums = host.querySelector("#l-nums");
+  // какие из отмеченных номеров пойдут одним текстом и что к нему можно добавить
+  const setsBox = host.querySelector("#l-num-sets");
+  const drawSets = () => {
+    const on = [...nums.querySelectorAll("input:checked")].map((c) => Number(c.dataset.task));
+    setsBox.innerHTML = setHints(autoSrc.value, on)
+      .map(
+        (h) => `<p>📄 ${h.on.length > 1 ? `№ ${h.on.join(", ")} — будут к одному тексту.` : `№ ${h.on[0]} — задание к тексту.`}${
+          h.missing.length ? ` <button type="button" class="linklike" data-more="${h.missing.join(",")}">Добавить к нему № ${h.missing.join(", ")}</button>` : ""
+        }</p>`
+      )
+      .join("");
+  };
+  const setNums = (fn) => {
+    nums.querySelectorAll("input").forEach((c) => (c.checked = fn(c)));
+    drawSets();
+  };
+  nums.addEventListener("change", drawSets);
+  setsBox.addEventListener("click", (e) => {
+    const more = e.target.closest("[data-more]")?.dataset.more.split(",");
+    if (more) setNums((c) => c.checked || more.includes(c.dataset.task));
+  });
   autoSrc.addEventListener("change", async () => {
     nums.innerHTML = numbersHtml(await bankFiles(autoSrc.value));
+    drawSets();
   });
-  host.querySelector("#l-num-all").addEventListener("click", () => nums.querySelectorAll("input").forEach((c) => (c.checked = true)));
-  host.querySelector("#l-num-none").addEventListener("click", () => nums.querySelectorAll("input").forEach((c) => (c.checked = false)));
+  host.querySelector("#l-num-all").addEventListener("click", () => setNums(() => true));
+  host.querySelector("#l-num-none").addEventListener("click", () => setNums(() => false));
   auto.addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = new FormData(auto);
-    const banks = [...nums.querySelectorAll("input:checked")].map((c) => c.value);
+    const banks = [...nums.querySelectorAll("input:checked")].map((c) => ({ bank: c.value, no: Number(c.dataset.task) }));
     if (!banks.length) {
       autoStatus.textContent = "Отметьте хотя бы один номер (или «все»).";
       return;
@@ -1571,34 +1653,19 @@ export async function lessonEditView(host, render, id) {
     autoStatus.className = "lit-result";
     autoStatus.textContent = "Подбираем…";
     try {
-      const chosen = [];
-      for (const bank of banks) {
-        const { data, error } = await supa
-          .from("tasks")
-          .select("id, answer_mode")
-          .eq("source", f.get("source"))
-          .eq("bank_file", bank)
-          .eq("is_published", true)
-          .limit(1000);
-        if (error) throw humanError(error);
-        let pool = (data || []).filter((t) => !items.some((it) => it.task_id === t.id) && !chosen.some((c) => c.id === t.id));
-        if (f.get("fresh")) {
-          const worked = await workedMap(pool.map((t) => t.id));
-          const fresh = pool.filter((t) => !worked.has(t.id));
-          if (fresh.length >= per) pool = fresh;
-          else if (fresh.length) pool = [...fresh, ...pool.filter((t) => worked.has(t.id))].slice(0, Math.max(per, fresh.length));
-        }
-        for (let i = pool.length - 1; i > 0; i -= 1) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [pool[i], pool[j]] = [pool[j], pool[i]];
-        }
-        chosen.push(...pool.slice(0, per));
-      }
+      const chosen = await pickBySets({
+        source: f.get("source"),
+        banks,
+        per,
+        exclude: new Set(items.map((it) => it.task_id)),
+        usage: f.get("fresh") ? await taskUsage(rosterIds, lesson.group_id, id) : undefined,
+      });
       if (!chosen.length) {
-        autoStatus.textContent = "Подходящих заданий не нашлось.";
+        autoStatus.textContent = "Больше заданий на эти номера в банке нет: все уже в этом занятии.";
         return;
       }
       await insertItems(id, chosen, readDefaults(), items.length);
+      keepNote(id, repeatNote(chosen, banks.map((b) => b.no), per));
       reload();
     } catch (err) {
       autoStatus.className = "lit-result is-bad";
@@ -1610,9 +1677,10 @@ export async function lessonEditView(host, render, id) {
     autoStatus.className = "lit-result";
     autoStatus.textContent = "Собираем вариант…";
     try {
-      const tasks = await composeVariant(lesson.exam_code, rosterIds);
+      const tasks = await composeVariant(lesson.exam_code, rosterIds, lesson.group_id, id);
       if (items.length) await supa.from("lesson_items").delete().eq("lesson_id", id);
       await insertItems(id, tasks, { kind: "test" });
+      keepNote(id, repeatNote(tasks));
       reload();
     } catch (err) {
       autoStatus.className = "lit-result is-bad";
@@ -1650,7 +1718,7 @@ export async function lessonEditView(host, render, id) {
     try {
       let q = supa
         .from("tasks")
-        .select("id, source, bank_file, source_ref, task_no, topic, answer_mode, list_item, is_published")
+        .select("id, source, bank_file, source_ref, task_no, topic, answer_mode, list_item, is_published, passage_id")
         .eq("source", f.get("source"))
         .eq("bank_file", f.get("bank"))
         .order("position")
@@ -1661,10 +1729,12 @@ export async function lessonEditView(host, render, id) {
       const { data, error } = await q;
       if (error) throw humanError(error);
       let list = (data || []).filter((t) => !items.some((it) => it.task_id === t.id));
-      const worked = await workedMap(list.map((t) => t.id));
+      const [worked, given] = await Promise.all([workedMap(list.map((t) => t.id)), taskUsage(rosterIds, lesson.group_id, id).catch(() => new Map())]);
       if (f.get("hideworked")) list = list.filter((t) => !worked.has(t.id));
       const total = list.length;
       list = list.slice(0, 60);
+      const near = canExtend ? await siblingsByPassage(list.map((t) => t.passage_id)).catch(() => new Map()) : new Map();
+      const chips = (t) => (t.passage_id ? addChipsHtml(missingFor(t, near, (tid) => items.some((it) => it.task_id === tid))) : "");
       let added = 0;
       resultsBox.innerHTML = list.length
         ? `<p class="l-added card" id="l-added" hidden><span></span> <button type="button" class="btn secondary" id="l-added-reload">Обновить список заданий</button></p>
@@ -1677,7 +1747,8 @@ export async function lessonEditView(host, render, id) {
               <span class="lit-item-body">
                 <strong><a href="${taskHref(t)}" target="_blank">№ ${escapeHtml(String(t.source_ref))}</a> · ${escapeHtml(MODE_LABEL[t.answer_mode] || "")}</strong>
                 <span>${escapeHtml(snippet(t, 220))}</span>
-                ${workedBadge(worked.get(t.id))}
+                ${workedBadge(worked.get(t.id), given.has(t.id))}
+                ${chips(t)}
               </span>
               <button class="btn secondary l-add-one" data-add="${t.id}" type="button">Добавить</button>
             </div>`
@@ -1701,6 +1772,32 @@ export async function lessonEditView(host, render, id) {
             alert(err.message);
             b.disabled = false;
             b.textContent = "Добавить";
+          }
+        })
+      );
+      // «+ № 3» в результатах: добавить само задание (если его ещё нет) и остальные к его тексту
+      resultsBox.querySelectorAll("[data-ps-add]").forEach((b) =>
+        b.addEventListener("click", async () => {
+          const row = b.closest(".lit-item");
+          const own = list.find((t) => t.id === Number(row.querySelector("[data-pick]").dataset.pick));
+          const ids = b.dataset.psAdd.split(",").map(Number);
+          const tasks = [own, ...(near.get(own.passage_id) || []).filter((t) => ids.includes(t.id))].filter((t) => !items.some((it) => it.task_id === t.id)).sort((x, y) => x.task_no - y.task_no);
+          row.querySelectorAll("[data-ps-add]").forEach((x) => (x.disabled = true));
+          try {
+            await insertItems(id, tasks, readDefaults(), items.length);
+            tasks.forEach((t) => items.push({ task_id: t.id }));
+            added += tasks.length;
+            const note = resultsBox.querySelector("#l-added");
+            note.hidden = false;
+            note.querySelector("span").textContent = `Добавлено: ${added}.`;
+            const one = row.querySelector("[data-add]");
+            one.disabled = true;
+            one.textContent = "Добавлено";
+            const box = row.querySelector(".ps-add");
+            if (box) box.outerHTML = `<span class="l-fresh">Добавлены задания к одному тексту: № ${tasks.map((t) => t.task_no).join(", ")}</span>`;
+          } catch (err) {
+            alert(err.message);
+            row.querySelectorAll("[data-ps-add]").forEach((x) => (x.disabled = false));
           }
         })
       );
@@ -2033,6 +2130,9 @@ export async function mountLesson(root, parts) {
 /** Ступень открывается сразу; ?lesson — чтобы после раунда вернуться в занятие. */
 const trainerHref = (t, lessonId) => `${taskHref(t)}?lesson=${lessonId}`;
 
+/** Задание по тому же тексту, что и предыдущее, — перечитывать не нужно. */
+const sameTextAs = (items, i) => Boolean(i > 0 && items[i].tasks?.passage_id && items[i].tasks.passage_id === items[i - 1].tasks?.passage_id);
+
 function lessonOverview(host, { lesson, items }, att, works, timed, runs = []) {
   const rows = items
     .map((it, i) => {
@@ -2042,7 +2142,7 @@ function lessonOverview(host, { lesson, items }, att, works, timed, runs = []) {
       <a class="lit-item ${cls === "is-ok" ? "is-done" : ""}" href="${tr ? trainerHref(it.tasks, lesson.id) : `#/lesson/${lesson.id}/${it.id}`}">
         <span class="lit-item-n">${lesson.kind === "exam" ? it.tasks?.task_no ?? i + 1 : i + 1}</span>
         <span class="lit-item-body">
-          <strong>${tr ? escapeHtml(trainerLabel(it.tasks)) : `${escapeHtml(SOURCES[it.tasks?.source]?.title || "")}, задание ${it.tasks?.task_no ?? ""}`}${lesson.kind === "lesson" ? ` · ${escapeHtml(KIND[it.kind])}` : ""}</strong>
+          <strong>${tr ? escapeHtml(trainerLabel(it.tasks)) : `${escapeHtml(SOURCES[it.tasks?.source]?.title || "")}, задание ${it.tasks?.task_no ?? ""}`}${lesson.kind === "lesson" ? ` · ${escapeHtml(KIND[it.kind])}` : ""}${sameTextAs(items, i) ? ' <span class="ps-same">тот же текст</span>' : ""}</strong>
           <span>${escapeHtml(snippet(it.tasks, 160))}</span>
           <span class="l-st ${cls}">${escapeHtml(text)}${it.due_at ? ` · до ${fmtDT(it.due_at)}` : ""}</span>
         </span>
@@ -2137,7 +2237,7 @@ async function lessonTask(host, { lesson, items }, itemId, att, { mode = "normal
           : `<p class="eyebrow">${lesson.kind === "lesson" ? escapeHtml(KIND[it.kind]) : escapeHtml(KIND_LABEL[lesson.kind])} · ${i + 1} из ${items.length}${it.due_at ? ` · сдать до ${fmtDT(it.due_at)}` : ""}</p>
       <h1>${escapeHtml(SOURCES[t.source]?.title || "")}, задание ${t.task_no ?? ""}</h1>`
       }
-      ${passage ? `<section class="lit-passage"><p class="lit-kicker">Текст</p><div class="lit-html">${sanitize(passage)}</div></section>` : ""}
+      ${passage ? `<section class="lit-passage"><p class="lit-kicker">Текст${sameTextAs(items, i) ? " — тот же, что в предыдущем задании" : ""}</p><div class="lit-html">${sanitize(passage)}</div></section>` : ""}
       <section class="lit-question"><div class="lit-html">${sanitize(t.data?.questionHtml || "")}</div></section>
       ${history}
       ${written ? writtenBlockHtml() : showCheck ? checkBlockHtml({ label, placeholder: numeric ? "Например: 24" : "Введите ответ", numeric }) : `<div id="pr-solution"></div>`}

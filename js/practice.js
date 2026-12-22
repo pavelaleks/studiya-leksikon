@@ -5,7 +5,8 @@
  *  - письменная работа: черновик, фото, сдача на проверку, оценка.
  */
 import { escapeHtml } from "./ui.js";
-import { downloadCanvas, markedTextHtml, marksListHtml, renderPhoto, studentReviewHtml } from "./review.js?v=land207";
+import { mountPassageSet } from "./passage-set.js?v=land208";
+import { downloadCanvas, markedTextHtml, marksListHtml, renderPhoto, studentReviewHtml } from "./review.js?v=land208";
 import {
   accessState,
   currentUser,
@@ -176,6 +177,7 @@ export function bindCheck(root, problem, { sanitize, onCorrect, item = null, exa
   const started = Date.now();
   let tries = 0;
   teacherSolution(solution, problem, sanitize, item);
+  if (!item) mountPassageSet(root, problem._tid);
 
   const setResult = (text, cls = "") => {
     result.className = `lit-result ${cls}`;
@@ -328,6 +330,7 @@ export function bindWritten(
   let files = [];
   let removed = []; // страницы, убранные учеником: удаляем из хранилища после сохранения
   teacherSolution(solution, problem, sanitize, item, solutionTitle);
+  if (!item) mountPassageSet(root, problem._tid);
 
   const loadSolution = async () => {
     try {

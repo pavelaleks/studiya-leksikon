@@ -1,15 +1,15 @@
 /** Вход, регистрация и личный кабинет ученика (#/login, #/me). */
-import { itogDates } from "./itog-data.js?v=land207";
-import { bz, bzDayStart } from "./tz.js?v=land207";
+import { itogDates } from "./itog-data.js?v=land208";
+import { bz, bzDayStart } from "./tz.js?v=land208";
 import { escapeHtml, themeSwitchHtml } from "./ui.js";
-import { isPseudoEmail, loginOf, loginToEmail } from "./pseudo.js?v=land207";
-import { mountTg, tgSlotHtml } from "./telegram.js?v=land207";
-import { movedHtml, myNextLessons } from "./calendar.js?v=land207";
-import { GRADES, SUBJECTS, TRACK_TITLE, courseLabel, currentTrack, setTrack, subjectsOf, tracksOf } from "./track.js?v=land207";
+import { isPseudoEmail, loginOf, loginToEmail } from "./pseudo.js?v=land208";
+import { bindTgHome, mountTg, tgHomeHtml, tgInvite, tgSlotHtml } from "./telegram.js?v=land208";
+import { movedHtml, myNextLessons } from "./calendar.js?v=land208";
+import { GRADES, SUBJECTS, TRACK_TITLE, courseLabel, currentTrack, setTrack, subjectsOf, tracksOf } from "./track.js?v=land208";
 import {
   badges, badgesHtml, bindSelfExam, examCodeOf, heroHtml, howPointsHtml, loadDashboard, mountDaily, selfExamHtml,
-} from "./dashboard.js?v=land207";
-import { checkedHomeHtml, workTaskHref } from "./work-view.js?v=land207";
+} from "./dashboard.js?v=land208";
+import { checkedHomeHtml, workTaskHref } from "./work-view.js?v=land208";
 import {
   accessState,
   currentProfile,
@@ -423,9 +423,9 @@ export async function mountMe(root) {
   }
   const isProfile = location.hash.startsWith("#/me/profile");
   // Все запросы кабинета — одной волной.
-  const [dash, lessonsHtml, stats, mistakes, works, myGroups] = await Promise.all([
+  const [dash, lessonsHtml, stats, mistakes, works, myGroups, tgHref] = await Promise.all([
     state === "student" ? loadDashboard().catch(() => null) : null,
-    import("./lessons.js?v=land207")
+    import("./lessons.js?v=land208")
       .then((m) => (isProfile ? m.myLessonsHtml() : m.myHomeData().then((d) => ({ ...d, fmtDue: m.fmtDue }))))
       .catch(() => (isProfile ? "" : null)),
     isProfile ? supa.from("task_stats").select("*").eq("student_id", user.id) : { data: [] },
@@ -439,6 +439,7 @@ export async function mountMe(root) {
           .limit(50)
       : { data: [] },
     supa.from("group_members").select("groups(title)").eq("student_id", user.id),
+    state === "student" && !isProfile ? tgInvite() : null,
   ]);
   const { data: courseReq } = isProfile ? await supa.from("course_requests").select("course, status, created_at").order("created_at", { ascending: false }) : { data: [] };
   const groupNames = (myGroups.data || []).map((g) => g.groups?.title).filter(Boolean);
@@ -484,6 +485,7 @@ export async function mountMe(root) {
           ${dash ? `<a class="me-streak" href="#/me/profile" title="Дней подряд с решёнными заданиями" aria-label="Дней подряд: ${dash.streak}">🔥 ${dash.streak}</a>` : ""}
         </span>
       </header>
+      ${tgHomeHtml(tgHref)}
       ${checkedHomeHtml(dash?.works)}
       ${student ? guideHtml() : ""}
       ${pendingNote}
@@ -501,9 +503,10 @@ export async function mountMe(root) {
       ${student ? selfHtml(dash, code, p) : ""}
 `;
     setHwBadge(home.hw.length + (dash?.works || []).filter((w) => (w.status === "graded" || w.status === "returned") && !w.seen_at).length);
+    bindTgHome(host);
     if (student) mountSchedule(host, home, groupNames);
     if (student && subjectsOf(p).lit)
-      import("./reading-list.js?v=land207")
+      import("./reading-list.js?v=land208")
         .then((m) => m.mountHomeCard(host.querySelector("#me-reading"), p))
         .catch((e) => console.warn(e));
     host.querySelectorAll("[data-guide-close]").forEach((b) =>
