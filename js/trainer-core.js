@@ -108,6 +108,7 @@ export const starsHtml = (n) => `<span class="os-stars" role="img" aria-label="�
  * cfg: slug, title, eyebrow, lede, demo, levels, skills {ключ: имя}, skillOf(item),
  *      choose(level, list) — состав раунда, steps {kind: fn}, exam {href, title, sub, done}, best — заголовок трёх звёзд,
  *      hubExtra — блок под лестницей, ruleExtra(level) — добавка к окну «Приём»,
+ *      scene — новая сцена (trainer-scene.js): раунд на весь экран, разбор выезжает снизу, ступени — кадры плёнки, без страницы «Приём»,
  *      demoHtml(src) — если у тренажёра своя разметка примеров.
  * Возвращает mount(root, sub).
  */
@@ -176,6 +177,7 @@ export function createTrainer(cfg) {
     const next = LEVELS.find((l) => starsOf(d.best[l.n] || 0) < 2) || null;
     const fresh = !Object.keys(d.best).length;
     const skills = Object.entries(SKILLS).filter(([k]) => d.skills[k]?.[1] >= 3);
+    if (cfg.scene) return reelHtml(d, next, fresh) + extraHtml(d, skills);
     return `
       <div class="crumbs"><a href="#/oge">← ОГЭ</a></div>
       <header class="os-hero">
@@ -200,6 +202,32 @@ export function createTrainer(cfg) {
             </a></li>`;
         }).join("")}
       </ol>
+      ${extraHtml(d, skills)}`;
+  }
+
+  /** Ступени кадрами: пройденные проявлены, следующий ждёт. */
+  function reelHtml(d, next, fresh) {
+    return `
+      <div class="crumbs"><a href="#/oge">← ОГЭ</a></div>
+      <header class="rx-hero">
+        <div class="rx-film is-dev is-show" aria-hidden="true"><div class="rx-line rx-truth">${parse(cfg.demo).map((t) => (t.zero ? "" : t.dash ? "—" : `<span class="rx-tok">${t.pre}<span class="rx-w ${t.role ? `is-${t.role === "a" ? "p" : t.role}` : ""}">${escapeHtml(t.w)}</span><i class="rx-post">${t.post}</i></span>`)).join(" ")}</div><i class="rx-scan"></i></div>
+        <div>
+          <p class="eyebrow">${cfg.eyebrow}</p>
+          <h1>${cfg.title}</h1>
+          <p class="lede">${cfg.lede}</p>
+          <a class="btn btn-lg" href="${next ? `${HOME}/${next.n}` : `${HOME}/mix`}">${next ? (fresh ? "Начать" : `Продолжить: «${next.title}»`) : "Смешанный раунд"}</a>
+        </div>
+      </header>
+      <ol class="rx-reel">
+        ${LEVELS.map((l) => {
+          const st = starsOf(d.best[l.n] || 0);
+          return `<li><a class="${st >= 2 ? "is-done" : ""} ${next?.n === l.n ? "is-next" : ""}" href="${HOME}/${l.n}"><span class="rx-no">${l.n}</span><strong>${l.title}</strong><small>${l.sub}</small>${d.best[l.n] === undefined ? "" : starsHtml(st)}</a></li>`;
+        }).join("")}
+      </ol>`;
+  }
+
+  function extraHtml(d, skills) {
+    return `
       <div class="os-extra">
         <a class="os-x-card" href="${HOME}/mix"><strong>Смешанный раунд</strong><span class="muted">10 предложений со всех ступеней, чаще то, что пока не выходит</span></a>
         ${d.errors.length ? `<a class="os-x-card" href="${HOME}/errors"><strong>Мои ошибки · ${d.errors.length}</strong><span class="muted">Реши правильно — предложение уйдёт из списка</span></a>` : ""}
@@ -315,7 +343,7 @@ export function createTrainer(cfg) {
     document.addEventListener("keydown", onKey);
 
     root.innerHTML = `
-      <div class="os-run">
+      <div class="os-run ${cfg.scene ? "rx-run" : ""}">
         <div class="os-top">
           ${exitHtml()}
           <div class="os-prog" role="img" aria-label="Ход раунда">${round.items.map(() => "<i></i>").join("")}</div>
@@ -372,7 +400,7 @@ export function createTrainer(cfg) {
       const { it } = queue[pos];
       if (bars[pos]) bars[pos].className = "now";
       window.scrollTo({ top: 0, behavior: "instant" });
-      stage.classList.remove("is-in");
+      stage.classList.remove("is-in", "has-sheet");
       void stage.offsetWidth;
       stage.classList.add("is-in");
       cfg.steps[it.kind](run, it);
@@ -395,7 +423,19 @@ export function createTrainer(cfg) {
       box.scrollIntoView({ block: "nearest", behavior: "smooth" });
       return box;
     }
+    /** Разбор листом снизу: итог крупно, объяснение, кнопка под большим пальцем. */
+    function sheet(html, { ok = true, title = "" } = {}) {
+      const box = document.createElement("div");
+      box.className = `rx-sheet ${ok ? "is-ok" : "is-no"}`;
+      box.innerHTML = `<div><h2>${title}</h2>${html}<button type="button" class="rx-main" data-next>${pos + 1 >= queue.length ? "Итог" : "Дальше"}</button></div>`;
+      stage.append(box);
+      stage.classList.add("has-sheet");
+      const b = box.querySelector("[data-next]");
+      b.onclick = next;
+      b.focus({ preventScroll: true });
+    }
     function outcome(html, label = "Дальше") {
+      if (cfg.scene) return sheet(html, label);
       const box = document.createElement("div");
       box.className = "os-out";
       box.innerHTML = `${html}<button type="button" class="btn btn-lg" data-next>${pos + 1 >= queue.length ? "Итог" : label}</button>`;
@@ -475,7 +515,7 @@ export function createTrainer(cfg) {
   function cleanup() {
     stop?.();
     stop = null;
-    document.body.classList.remove("is-osnova");
+    document.body.classList.remove("is-osnova", "is-scene");
   }
 
   function start(root, mode, skipIntro = false) {
@@ -486,9 +526,10 @@ export function createTrainer(cfg) {
       return;
     }
     document.body.classList.add("is-osnova");
+    document.body.classList.toggle("is-scene", !!cfg.scene);
     const l = LEVELS[Number(mode) - 1];
     const d = load();
-    if (l && !skipIntro && !d.intro[l.n]) {
+    if (l && !cfg.scene && !skipIntro && !d.intro[l.n]) {
       root.innerHTML = `<div class="os-run"><div class="os-top">${exitHtml()}</div>${introHtml(l)}</div>`;
       root.querySelector("[data-go]").onclick = () => {
         const x = load();
@@ -509,6 +550,6 @@ export function createTrainer(cfg) {
     root.innerHTML = hubHtml();
     mountClass(root.querySelector("#os-class")).catch((e) => console.warn(e));
     flush().catch(() => {});
-    if (await pull().catch(() => false)) if (root.isConnected && root.querySelector(".os-ladder")) root.innerHTML = hubHtml();
+    if (await pull().catch(() => false)) if (root.isConnected && root.querySelector(".os-ladder, .rx-reel")) root.innerHTML = hubHtml();
   };
 }

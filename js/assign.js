@@ -5,14 +5,14 @@
  * #/cabinet/assign?add=<task id> — сразу положить задание в корзину (кнопка «Назначить» в банке).
  */
 import { escapeHtml } from "./ui.js";
-import { fromBzInput } from "./tz.js?v=land205";
+import { fromBzInput } from "./tz.js?v=land206";
 import { humanError, supa } from "./supa.js";
-import { taskHref } from "./account.js?v=land205";
-import { SOURCES } from "./teacher.js?v=land205";
+import { taskHref } from "./account.js?v=land206";
+import { SOURCES } from "./teacher.js?v=land206";
 import {
   KIND, MODE_LABEL, TEACHER_CHECKED, bindDuePresets, bindPicker, duePresetsHtml, insertItems, pickedStudents, shortSource, snippet, targetPickerHtml,
   isTrainer, trainerLabel, trainerPickerHtml, trainerTasks,
-} from "./lessons.js?v=land205";
+} from "./lessons.js?v=land206";
 
 const BASKET = "lx-assign-basket";
 const FIELDS = "id, source, bank_file, source_ref, task_no, topic, answer_mode, list_item, is_published, is_own, passage_id";

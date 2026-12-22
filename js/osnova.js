@@ -1,10 +1,12 @@
 // Тренажёр «Рентген предложения»: грамматическая основа и виды сказуемого, 9 класс.
 // #/trainer/osnova — лестница ступеней, /1…/8 — ступень, /mix — смешанный раунд, /errors — работа над ошибками.
-// Ступень = короткий раунд: отметить основу прямо в предложении → назвать вид сказуемого → разбор.
+// Ступень = короткий раунд: нажать сказуемое → протянуть от него вопрос к подлежащему → бросить сказуемое в лоток вида.
+// Ответ проверяется сразу, слово за словом; движение — в trainer-scene.js, вид — css/scene.css.
 // Общий ход раунда, память и страница ступеней — в trainer-core.js.
 import { escapeHtml } from "./ui.js";
-import { LEVELS, REASONS, TYPES } from "./osnova-data.js?v=land205";
-import { ROLE_CLASS, createTrainer, joinRole, norm, parse, rand, sentenceHtml, words } from "./trainer-core.js?v=land205";
+import { LEVELS, REASONS, TYPES } from "./osnova-data.js?v=land206";
+import { createTrainer, joinRole, norm, parse, rand, words } from "./trainer-core.js?v=land206";
+import { calm, dragTo, film, fly, sink } from "./trainer-scene.js?v=land206";
 
 const ROUND = { mark: 8, multi: 7, sort: 12 };
 const SKILLS = {
@@ -18,29 +20,7 @@ const SKILLS = {
 };
 const q = (w) => `«${w}»`;
 
-/** Формула сказуемого по частям: «должна была + пересдать». */
-function formulaHtml(item, tokens) {
-  const aux = joinRole(tokens, "a");
-  const main = words(tokens).filter((t) => t.role === "p").map((t) => t.w.toLowerCase()).join(" ");
-  const hasZero = tokens.some((t) => t.zero);
-  const part = (w, l) => `<span class="os-part"><b>${escapeHtml(w)}</b><small>${l}</small></span>`;
-  if (item.t === "pgs") return `<div class="os-formula">${part(main, "глагольное сказуемое")}</div>`;
-  if (item.t === "sgs") return `<div class="os-formula">${part(aux, "вспомогательная часть")}<i>+</i>${part(main, "инфинитив")}</div>`;
-  return `<div class="os-formula">${part(aux || (hasZero ? "∅" : ""), aux ? "связка" : "нулевая связка")}<i>+</i>${part(main, "именная часть")}</div>`;
-}
-
 /* ---------- Диагностика: что именно не так ---------- */
-
-function check(item, tokens, marks, noSubj) {
-  const ws = words(tokens);
-  const want = (t) => (t.role === "a" ? "p" : t.role);
-  const wrong = ws.filter((t) => marks.has(t.i) && marks.get(t.i) !== want(t));
-  const missing = ws.filter((t) => t.role && !t.opt && !marks.has(t.i));
-  const noneExpected = item.kind !== "multi" && !ws.some((t) => t.role === "s");
-  const flagWrong = noSubj && !noneExpected;
-  const ok = !wrong.length && !missing.length && !flagWrong;
-  return { ok, wrong, missing, flagWrong, noneExpected, msg: ok ? "" : diagnose(item, ws, marks, { wrong, missing, flagWrong, noneExpected }) };
-}
 
 function diagnose(item, ws, marks, { wrong, missing, flagWrong, noneExpected }) {
   const right = (r) => ws.filter((t) => t.role === r && marks.get(t.i) === (r === "s" ? "s" : "p"));
@@ -88,225 +68,392 @@ function choose(l, list) {
 
 const skillOf = (it) => ({ 5: "subj", 6: "none", 7: "multi", 8: "det" })[it.level] || it.t;
 
+/* ---------- Основа как набор частей ---------- */
+
+/** Части основы: у каждой — подлежащие s, слова сказуемого p и сами сказуемые clusters («вошёл», «снял», «сел» — три). */
+export function basesOf(it, tokens) {
+  const ws = words(tokens).filter((t) => t.role);
+  const left = new Set(ws);
+  const lists = it.b
+    ? it.b.map((b) =>
+        b.split(/[\s,]+/).map((w) => {
+          const t = ws.find((x) => left.has(x) && norm(x.w) === w);
+          if (t) left.delete(t);
+          return t;
+        }).filter(Boolean)
+      )
+    : [ws];
+  return lists.map((list) => {
+    list.sort((a, b) => a.i - b.i);
+    const p = list.filter((t) => t.role !== "s");
+    const clusters = [];
+    p.forEach((t, k) => {
+      const prev = p[k - 1];
+      const fresh = !prev || (prev.role === "p" && (t.role === "a" || t.i !== prev.i + 1 || prev.post));
+      if (fresh) clusters.push([t]);
+      else clusters.at(-1).push(t);
+    });
+    return { s: list.filter((t) => t.role === "s"), p, clusters };
+  }).sort((a, b) => a.p[0].i - b.p[0].i);
+}
+const say = (list) => list.slice().sort((a, b) => a.i - b.i).map((t) => t.w.toLowerCase()).join(" ");
+
 /* ---------- Шаги ---------- */
 
-/* --- отметить основу --- */
-function showMark(run, it) {
+const LAMP = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3Z"/></svg>`;
+const FORM = {
+  pgs: `<i class="f-v"></i>`,
+  sgs: `<i class="f-h"></i><em>+</em><i class="f-v"></i>`,
+  sis: `<i class="f-o"></i><em>+</em><i class="f-n"></i>`,
+};
+const FORM_SUB = { pgs: "один глагол", sgs: "помощник + что делать?", sis: "был или ∅ + какой? кто?" };
+const traysHtml = (count) => `<div class="rx-trays">${Object.entries(TYPES).map(([k, t]) => `<button type="button" class="rx-tray" data-v="${k}"><span class="rx-form" aria-hidden="true">${FORM[k]}</span><strong>${t.name}</strong><small>${FORM_SUB[k]}</small>${count ? `<b class="rx-count">${count[k] || ""}</b>` : ""}</button>`).join("")}</div>`;
+const praise = () => rand(["Точно!", "Верно!", "Есть!", "Отлично!", "Чисто!"])[0];
+
+/** Каркас шага: задание, экран, реплика, нижняя панель под большим пальцем. */
+function scene(run, tokens, opts) {
   const { stage } = run;
+  stage.innerHTML = `${run.tag()}<p class="rx-ask" aria-live="polite"></p><div class="rx-say" aria-live="polite"></div><div class="rx-dock"></div>`;
+  const f = film(tokens, opts);
+  stage.querySelector(".rx-say").before(f.el);
+  const ask = stage.querySelector(".rx-ask");
+  const note = stage.querySelector(".rx-say");
+  return {
+    f,
+    dock: stage.querySelector(".rx-dock"),
+    ask(html) {
+      if (ask.dataset.q === html) return;
+      ask.dataset.q = html;
+      ask.innerHTML = `<span>${html}</span>`;
+      if (!calm()) ask.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], 260);
+    },
+    note(html, kind = "") {
+      note.className = `rx-say ${kind}`;
+      note.innerHTML = html ? `<p>${html}</p>` : "";
+    },
+    later: (ms, fn) => setTimeout(() => f.el.isConnected && fn(), calm() ? 0 : ms),
+  };
+}
+
+/* --- найти основу: слово за словом, без «Проверить» --- */
+function showBuild(run, it) {
   const tokens = parse(it.s);
   const ws = words(tokens);
-  const marks = new Map();
-  let brush = "p";
-  let noSubj = false;
-  let tries = 0;
-  let hints = 0;
-  let done = false;
   const multi = it.kind === "multi";
-  stage.innerHTML = `
-    ${run.tag()}
-    <p class="os-task">${multi ? "Отметь все подлежащие и сказуемые" : "Отметь грамматическую основу"}</p>
-    <div class="os-sent is-live">${sentenceHtml(tokens, { tap: true, zero: false })}</div>
-    <div class="os-msg" aria-live="polite"></div>
-    <div class="os-dock">
-      <div class="os-brushes" role="group" aria-label="Чем отмечаем">
-        <button type="button" class="os-brush b-p" data-brush="p" aria-pressed="true"><span>Сказуемое</span></button>
-        <button type="button" class="os-brush b-s" data-brush="s" aria-pressed="false"><span>Подлежащее</span></button>
-        ${multi ? "" : `<button type="button" class="os-nosubj" aria-pressed="false">Подлежащего нет</button>`}
-      </div>
-      <div class="os-go"><button type="button" class="btn secondary" data-hint>Подсказка</button><button type="button" class="btn btn-lg" data-check disabled>Проверить</button></div>
-    </div>`;
-  const sent = stage.querySelector(".os-sent");
-  const msg = stage.querySelector(".os-msg");
-  const btn = stage.querySelector("[data-check]");
-  const noBtn = stage.querySelector(".os-nosubj");
-  const el = (i) => sent.querySelector(`[data-i="${i}"]`);
-  const say = (text, kind = "") => {
-    msg.className = `os-msg ${kind}`;
-    msg.innerHTML = text ? `<p>${text}</p>` : "";
-  };
-  const setBrush = (b) => {
-    brush = b;
-    stage.querySelectorAll("[data-brush]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.brush === b)));
-    sent.dataset.brush = b;
-  };
-  const paint = (i, role) => {
-    if (role) marks.set(i, role);
-    else marks.delete(i);
-    const w = el(i);
-    w.classList.remove("is-s", "is-p", "is-shake");
-    if (role) w.classList.add(ROLE_CLASS[role]);
-    w.setAttribute("aria-pressed", String(!!role));
-    if (role === "s" && noSubj) toggleNo(false);
-    refresh();
-  };
-  const toggleNo = (v) => {
-    noSubj = v;
-    noBtn?.setAttribute("aria-pressed", String(v));
-    if (v) [...marks].forEach(([i, r]) => r === "s" && paint(i, null));
-    refresh();
-  };
-  const refresh = () => {
-    const has = [...marks.values()];
-    btn.disabled = !has.includes("p") || (!multi && !has.includes("s") && !noSubj);
-  };
-  setBrush("p");
-  stage.querySelectorAll("[data-brush]").forEach((b) => (b.onclick = () => setBrush(b.dataset.brush)));
-  noBtn?.addEventListener("click", () => toggleNo(!noSubj));
+  const bases = basesOf(it, tokens);
+  const pWords = bases.flatMap((b) => b.p);
+  const sc = scene(run, tokens);
+  const { f, dock } = sc;
+  const got = new Set();
+  let slips = 0; // ошибок всего
+  let row = 0; // ошибок на этом шаге
+  let hints = 0;
+  let tap = () => {};
+  let confirm = () => {};
 
-  // Нажать слово или провести по нескольким: первое слово решает, рисуем или стираем.
-  let drag = null;
-  const apply = (w) => {
-    const i = Number(w.dataset.i);
-    if (drag.hit.has(i)) return;
-    drag.hit.add(i);
-    paint(i, drag.erase ? null : brush);
+  dock.innerHTML = `
+    ${multi ? "" : `<div class="rx-slots"><div class="rx-slot b-s"><small>кто? что?</small><span></span></div><div class="rx-slot b-p"><small>что делает? каков?</small><span></span></div></div>`}
+    <div class="rx-acts"><button type="button" class="rx-lamp" aria-label="Подсказка">${LAMP}</button><button type="button" class="rx-main" hidden></button></div>`;
+  const main = dock.querySelector(".rx-main");
+  const lamp = dock.querySelector(".rx-lamp");
+  const slot = (r) => dock.querySelector(`.b-${r} span`);
+  const button = (text, fn, quiet = false) => {
+    main.classList.toggle("is-quiet", quiet);
+    main.classList.remove("is-tip");
+    main.hidden = !text;
+    main.textContent = text || "";
+    confirm = fn || (() => {});
   };
-  sent.addEventListener("pointerdown", (e) => {
-    const w = e.target.closest("button.os-w");
-    if (!w || done || e.button) return;
-    drag = { erase: marks.get(Number(w.dataset.i)) === brush, hit: new Set(), x: e.clientX, y: e.clientY, start: w, moved: false };
-    sent.setPointerCapture?.(e.pointerId);
-  });
-  sent.addEventListener("pointermove", (e) => {
-    if (!drag || done) return;
-    if (!drag.moved && Math.abs(e.clientX - drag.x) < 10) return;
-    drag.moved = true;
-    apply(drag.start);
-    const w = document.elementFromPoint(e.clientX, e.clientY)?.closest?.("button.os-w");
-    if (w && sent.contains(w)) apply(w);
-  });
-  sent.addEventListener("pointerup", () => {
-    if (drag && !done) apply(drag.start);
-    drag = null;
-  });
-  sent.addEventListener("pointercancel", () => (drag = null));
-  sent.addEventListener("click", (e) => {
-    const w = e.target.closest("button.os-w");
-    if (!w || done || e.detail !== 0) return; // мышь и палец обработаны выше, здесь — клавиатура
-    const i = Number(w.dataset.i);
-    paint(i, marks.get(i) === brush ? null : brush);
+  main.onclick = () => confirm();
+  f.el.addEventListener("click", (e) => {
+    const b = e.target.closest("button.rx-w");
+    if (b) tap(ws.find((t) => t.i === Number(b.dataset.i)));
   });
 
-  const hint = () => {
-    if (done) return;
+  const take = (t, r) => {
+    got.add(t.i);
+    const w = f.word(t.i);
+    w.classList.remove("is-tip");
+    w.classList.add(`is-${r}`);
+    sc.note("");
+    row = 0;
+    const host = slot(r);
+    if (!host) return;
+    const chip = document.createElement("b");
+    chip.dataset.i = t.i;
+    chip.textContent = t.w.toLowerCase();
+    const after = [...host.children].find((c) => Number(c.dataset.i) > t.i);
+    host.insertBefore(chip, after || null);
+    host.parentElement.classList.add("is-full");
+    fly(w, chip);
+  };
+  const tip = (list) => list.forEach((t) => f.word(t.i).classList.add("is-tip"));
+  /** Ошибка: слово вздрагивает, объяснение сразу; со второй на том же месте — показать, что искать. */
+  const slip = (t, msg, want) => {
+    slips += 1;
+    row += 1;
+    if (t) f.shake(t.i);
+    else if (!calm()) main.animate([{ transform: "none" }, { transform: "translateX(-5px)" }, { transform: "translateX(5px)" }, { transform: "none" }], 260);
+    sc.note(escapeHtml(msg), "is-no");
+    if (row >= 2) tip(want());
+  };
+  const missing = (list) => list.filter((t) => !t.opt && !got.has(t.i));
+  const why = (state) => diagnose(it, ws, state.marks || new Map(), { wrong: [], missing: [], flagWrong: false, noneExpected: false, ...state });
+  let want = () => [];
+  lamp.onclick = () => {
     hints += 1;
-    if (hints === 1) return say(LEVELS[it.level - 1].hint, "is-hint");
-    ws.filter((t) => (t.role === "p" || t.role === "a")).forEach((t) => paint(t.i, "p"));
-    if (!multi) setBrush("s");
-    say(multi ? "Сказуемые показаны. Проверь, нет ли лишних отметок, и найди подлежащие." : "Сказуемое показано. Спроси от него: кто? что? Если ответа нет, нажми «Подлежащего нет».", "is-hint");
-    stage.querySelector("[data-hint]").disabled = true;
+    if (hints === 1) return sc.note(LEVELS[it.level - 1].hint, "is-hint");
+    const w = want();
+    tip(w);
+    sc.note(w.length ? "Нужное слово подсвечено." : "Здесь всё уже найдено: нажми кнопку внизу.", "is-hint");
   };
-  stage.querySelector("[data-hint]").onclick = hint;
 
-  const verify = () => {
-    if (btn.disabled || done) return;
-    const r = check(it, tokens, marks, noSubj);
-    if (r.ok) return reveal(tries === 0 && hints < 2, true);
-    tries += 1;
-    if (tries >= 2) return reveal(false, false, r.msg);
-    say(`<b>Пока не совсем.</b> ${escapeHtml(r.msg)}`, "is-no");
-    r.wrong.forEach((t) => {
-      const w = el(t.i);
-      w.classList.add("is-shake");
-      setTimeout(() => {
-        w.classList.remove("is-shake");
-        if (!done) paint(t.i, null);
-      }, 520);
-    });
-    if (r.flagWrong) toggleNo(false);
-  };
-  btn.onclick = verify;
+  /* 1. Сказуемое */
+  function predicate() {
+    const auto = !multi && (it.level === 1 || it.level === 5);
+    want = () => missing(pWords).slice(0, 1);
+    sc.ask(multi ? "Нажми на <b class='c-p'>каждое сказуемое</b>" : "Что говорится? Нажми на <b class='c-p'>сказуемое</b>");
+    slot("p")?.parentElement.classList.add("is-now");
+    const full = () => !missing(pWords).length;
+    const go = () => {
+      slot("p")?.parentElement.classList.remove("is-now");
+      button("");
+      tap = () => {};
+      subjects();
+    };
+    tap = (t) => {
+      if (got.has(t.i)) return;
+      if (t.role === "p" || t.role === "a") {
+        take(t, "p");
+        if (auto && full()) return go();
+        if (auto) return sc.ask("Одного слова мало. Что ещё входит в <b class='c-p'>сказуемое</b>?");
+        sc.ask(multi ? "Есть ещё <b class='c-p'>сказуемые</b>?" : "Сказуемое целое или нужно <b class='c-p'>ещё слово</b>?");
+        return button(multi ? "Больше нет" : "Сказуемое целое", () => {
+          if (full()) return go();
+          const m = missing(pWords);
+          slip(null, why({ missing: m, marks: new Map([...got].map((i) => [i, "p"])) }), () => m.slice(0, 1));
+        });
+      }
+      const special = it.x?.[norm(t.w)];
+      slip(t, special || (t.role === "s" ? `${q(t.w)} отвечает на «кто? что?» — это подлежащее. Сейчас ищем, что о нём говорится.` : `${q(t.w)} не входит в сказуемое. Что здесь происходит или каков предмет?`), want);
+    };
+  }
 
-  // Рентген: второстепенные члены гаснут, остаётся основа.
-  const reveal = (clean, ok, why = "") => {
-    done = true;
-    sent.classList.remove("is-live");
-    sent.innerHTML = sentenceHtml(tokens, { truth: true, zero: true });
-    requestAnimationFrame(() => sent.classList.add("is-xray"));
-    stage.querySelector(".os-dock").remove();
-    say(ok ? `<b>${clean ? rand(["Точно!", "Верно!", "Есть!", "Отлично!"])[0] : "Теперь верно."}</b> ${r0(it, tokens)}` : `<b>Вот основа.</b> ${escapeHtml(why)}`, ok ? "is-ok" : "is-no");
-    if (multi) askCount(run, it, clean);
-    else if (run.round.level === 1) {
+  /* 2. Подлежащее: от сказуемого тянется вопрос */
+  function subjects() {
+    const list = multi ? bases.flatMap((b) => b.clusters.map((c, k) => ({ ...b, c, again: k > 0 }))) : [{ ...bases[0], c: bases[0].p, again: false }];
+    let k = 0;
+    const one = () => {
+      const cur = list[k];
+      if (!cur) return multi ? count() : found();
+      hints = Math.min(hints, 1);
+      row = 0;
+      const from = cur.c.find((t) => t.role === "p" && !t.opt) || cur.c[0];
+      const mine = new Set();
+      const need = () => (cur.again ? (mine.size ? [] : cur.s.slice(0, 1)) : cur.s.filter((t) => !t.opt && !mine.has(t.i)));
+      want = need;
+      cur.c.forEach((t) => f.word(t.i).classList.add("is-now"));
+      slot("s")?.parentElement.classList.add("is-now");
+      sc.ask(`<q>${escapeHtml(say(cur.c))}</q> <b class="c-s">кто? что?</b>`);
+      const unpull = f.pull(from.i, (i) => tap(ws.find((t) => t.i === i)));
+      const close = () => {
+        unpull();
+        cur.c.forEach((t) => f.word(t.i).classList.remove("is-now"));
+        slot("s")?.parentElement.classList.remove("is-now");
+        tap = () => {};
+        button("");
+        k += 1;
+        sc.later(380, one);
+      };
+      const nobody = () => {
+        if (!cur.s.length) {
+          const host = slot("s");
+          if (host) {
+            host.innerHTML = `<b class="is-none">нет</b>`;
+            host.parentElement.classList.add("is-full");
+          }
+          sc.note("");
+          return close();
+        }
+        const forget = cur.s.map((t) => it.forget?.[norm(t.w)]).find(Boolean);
+        slip(null, forget || `Подлежащее есть. Спроси: ${say(cur.c)} — кто? что?`, need);
+      };
+      button("Подлежащего нет", nobody, true);
+      tap = (t) => {
+        if (mine.has(t.i)) return;
+        if (cur.s.includes(t)) {
+          mine.add(t.i);
+          if (!got.has(t.i)) take(t, "s");
+          if (mine.size === 1) f.link(from.i, t.i);
+          const rest = need();
+          if (it.level === 5) {
+            sc.ask("Подлежащее целое или нужно <b class='c-s'>ещё слово</b>?");
+            return button("Подлежащее целое", () => (need().length ? slip(null, "Подлежащее взято не полностью. Посмотри, какое слово с ним неразрывно.", need) : close()));
+          }
+          if (!rest.length) return close();
+          button("");
+          return sc.ask("Это не всё. Кто или что <b class='c-s'>ещё</b>?");
+        }
+        if (cur.c.includes(t)) return sc.note("Это само сказуемое. Протяни от него нить к подлежащему или просто нажми на нужное слово.", "is-hint");
+        const other = t.role === "s" && `${q(t.w)} — подлежащее, но у другого сказуемого. Спроси именно от «${say(cur.c)}».`;
+        slip(t, it.x?.[norm(t.w)] || other || (t.role ? `${q(t.w)} — сказуемое, а нужен ответ на «кто? что?»` : why({ wrong: [t], marks: new Map([[t.i, "s"]]), noneExpected: !cur.s.length })), need);
+        if (row >= 2 && !cur.s.length) main.classList.add("is-tip");
+      };
+    };
+    one();
+  }
+
+  /* 3. Сложное: сосчитать основы по нитям */
+  function count() {
+    sc.ask("Посмотри на нити. <b>Сколько здесь основ?</b>");
+    dock.innerHTML = `<div class="rx-nums">${[1, 2, 3, 4].map((n) => `<button type="button" data-v="${n}">${n}</button>`).join("")}</div>`;
+    const right = String(bases.length);
+    const pick = (b) => {
+      if (!b || b.disabled) return;
+      dock.querySelectorAll("button").forEach((x) => ((x.disabled = true), x.dataset.v === right && x.classList.add("is-yes")));
+      const ok = b.dataset.v === right;
+      if (!ok) b.classList.add("is-no");
+      f.develop();
+      run.finishItem(!slips && hints < 2 && ok);
+      sc.later(900, () => run.outcome(`<ol class="rx-bases">${it.b.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ol><p>${it.w}</p>`, { ok, title: ok ? praise() : `Основ: ${right}` }));
+    };
+    dock.querySelectorAll("button").forEach((b) => (b.onclick = () => pick(b)));
+    run.keys((e) => pick(dock.querySelector(`[data-v="${e.key}"]`)));
+  }
+
+  /* 4. Основа найдена: снимок и вид сказуемого */
+  function found() {
+    const clean = !slips && hints < 2;
+    sc.note("");
+    f.develop();
+    if (run.round.level === 1) {
       run.finishItem(clean); // на первой ступени все сказуемые простые — спрашивать вид незачем
-      run.outcome(`<p>${it.w}</p>`);
+      return sc.later(900, () => run.outcome(`<p>${it.w}</p>`, { ok: true, title: clean ? praise() : "Основа найдена" }));
     }
-    else askType(run, it, tokens, clean);
-  };
+    sc.later(800, () => {
+      sc.ask("Какое это <b class='c-p'>сказуемое</b>?");
+      dock.innerHTML = `<div class="rx-card is-chip">${escapeHtml(say(pWords))}</div>${traysHtml()}`;
+      trays(run, dock, it, (ok) => {
+        if (skillOf(it) !== it.t && !run.isAgain()) run.add(it.t, ok);
+        run.finishItem(clean && ok);
+        run.outcome(`<p>${it.w}</p>`, { ok, title: ok ? praise() : `${TYPES[it.t].name}` });
+      });
+    });
+  }
+
   run.keys((e) => {
-    if (e.key === "1") setBrush("p");
-    else if (e.key === "2") setBrush("s");
-    else if (e.key === "3" && noBtn) toggleNo(!noSubj);
-    else if (e.key === "Enter" && !e.target.closest?.("button, a")) verify();
-    else return;
+    if (e.key !== "Enter" || main.hidden || e.target.closest?.("button, a")) return;
     e.preventDefault();
+    confirm();
   });
+  predicate();
 }
 
-const r0 = (it, tokens) => (it.kind === "multi" ? "Все подлежащие и сказуемые найдены." : words(tokens).some((t) => t.role === "s") ? "Осталась только основа." : "Подлежащего здесь нет.");
-
-function askType(run, it, tokens, clean) {
-  run.question("Какое это сказуемое?", Object.entries(TYPES).map(([k, t]) => [k, t.name, t.ex]), (v, b, box) => {
+/** Карточку сказуемого — в один из трёх лотков: бросить или нажать. */
+function trays(run, host, it, done) {
+  const card = host.querySelector(".rx-card") || run.stage.querySelector(".rx-card");
+  const list = [...host.querySelectorAll(".rx-tray")];
+  dragTo(card, list, (v, t) => {
     const ok = v === it.t;
-    run.markOpts(box, it.t, v);
-    if (skillOf(it) !== it.t && !run.isAgain()) run.add(it.t, ok);
-    run.finishItem(clean && ok);
-    run.outcome(`${formulaHtml(it, tokens)}<p>${ok ? "" : `<b>Здесь ${TYPES[it.t].short}.</b> `}${it.w}</p>`);
+    const right = list.find((x) => x.dataset.v === it.t);
+    right.classList.add("is-yes");
+    if (!ok) t.classList.add("is-no");
+    sink(card, right);
+    done(ok);
   });
-}
-function askCount(run, it, clean) {
-  run.question("Сколько здесь грамматических основ?", [["1", "Одна"], ["2", "Две"], ["3", "Три"], ["4", "Четыре"]], (v, b, box) => {
-    const n = String(it.b.length);
-    run.markOpts(box, n, v);
-    run.finishItem(clean && v === n);
-    run.outcome(`<ol class="os-bases">${it.b.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ol><p>${it.w}</p>`);
-  });
+  run.keys((e) => list[Number(e.key) - 1]?.click());
 }
 
-/* --- три корзины --- */
+/* --- три лотка: карточки летят одна за другой --- */
+const sorted = new WeakMap();
 function showSort(run, it) {
   const { stage } = run;
-  const tokens = parse(it.s);
-  stage.innerHTML = `${run.tag()}<p class="os-task">В какую корзину сказуемое?</p>
-    <div class="os-card os-sent">${words(tokens).length ? sentenceHtml(tokens.map((t) => (t.role === "s" ? { ...t, role: null } : t)), { truth: true }) : ""}</div>`;
-  run.question("", Object.entries(TYPES).map(([k, t]) => [k, t.name, t.formula]), (v, b, box) => {
-    const ok = v === it.t;
-    run.markOpts(box, it.t, v);
+  if (!sorted.has(run)) sorted.set(run, {});
+  const count = sorted.get(run);
+  const html = parse(it.s)
+    .map((t) => (t.zero ? "" : t.dash ? "—" : `${escapeHtml(t.pre)}${t.role === "p" || t.role === "a" ? `<b>${escapeHtml(t.w)}</b>` : escapeHtml(t.w)}${escapeHtml(t.post)}`))
+    .join(" ");
+  stage.innerHTML = `${run.tag()}<p class="rx-ask"><span>Брось карточку в <b class="c-p">свой лоток</b></span></p><div class="rx-deck"><div class="rx-card">${html}</div></div><div class="rx-dock">${traysHtml(count)}</div>`;
+  trays(run, stage.querySelector(".rx-dock"), it, (ok) => {
     run.finishItem(ok);
-    if (ok) {
-      stage.querySelector(".os-card").classList.add("is-away");
-      box.insertAdjacentHTML("beforeend", `<p class="os-quick">${it.w}</p>`);
-      run.nextIn(1300);
-    } else run.outcome(`${formulaHtml(it, tokens)}<p><b>Здесь ${TYPES[it.t].short}.</b> ${it.w}</p>`);
-  }).classList.add("is-baskets");
-  stage.querySelector(".os-q .os-task").remove();
+    if (!ok) return run.outcome(`<p>${it.w}</p>`, { ok, title: TYPES[it.t].name });
+    count[it.t] = (count[it.t] || 0) + 1;
+    const c = stage.querySelector(`.rx-tray[data-v="${it.t}"] .rx-count`);
+    setTimeout(() => (c.textContent = count[it.t]), 300);
+    stage.querySelector(".rx-deck").insertAdjacentHTML("beforeend", `<p class="rx-why">${it.w}</p>`);
+    run.nextIn(1500);
+  });
 }
 
-/* --- детектор ошибок --- */
+/* --- детектор: смахнуть вариант, а если он с ошибкой — починить --- */
 function showDetect(run, it) {
-  const { stage } = run;
   const tokens = parse(it.s);
-  stage.innerHTML = `${run.tag()}<p class="os-task">Верно ли выписана основа?</p>
-    <div class="os-sent">${sentenceHtml(tokens)}</div>
-    <p class="os-claim"><span class="muted">Вариант ответа</span><strong>${escapeHtml(it.c)}</strong></p>`;
-  const sent = stage.querySelector(".os-sent");
-  const end = (clean, lead) => {
-    sent.innerHTML = sentenceHtml(tokens, { truth: true, zero: true });
-    requestAnimationFrame(() => sent.classList.add("is-xray"));
+  const ws = words(tokens);
+  const sc = scene(run, tokens);
+  const { f, dock } = sc;
+  const claimed = it.c.split(" ");
+  const inClaim = new Set(ws.filter((t) => claimed.includes(norm(t.w)) && !(t.role === null && norm(t.w).length < 2)).map((t) => t.i));
+  inClaim.forEach((i) => f.word(i).classList.add("is-claim"));
+  sc.ask("Основу выписали так. <b>Верно?</b>");
+  dock.innerHTML = `<div class="rx-card is-claim">${escapeHtml(it.c)}</div><div class="rx-two"><button type="button" class="rx-tray v-no" data-v="no"><strong>Есть ошибка</strong></button><button type="button" class="rx-tray v-ok" data-v="ok"><strong>Всё верно</strong></button></div>`;
+  const card = dock.querySelector(".rx-card");
+  const two = [...dock.querySelectorAll(".rx-tray")];
+  const end = (clean, ok, title) => {
+    inClaim.forEach((i) => f.word(i).classList.remove("is-claim"));
+    f.develop();
     run.finishItem(clean);
-    run.outcome(`<p><b>${lead}</b> ${it.w}</p>`);
+    sc.later(850, () => run.outcome(`<p>${it.w}</p>`, { ok, title }));
   };
-  run.question("", [["ok", "Верно"], ["no", "Есть ошибка"]], (v, b, box) => {
-    const right = it.e ? "no" : "ok";
-    run.markOpts(box, right, v);
-    if (!it.e) return end(v === "ok", v === "ok" ? "Да, основа выписана верно." : "Здесь всё верно.");
-    if (v === "ok") return end(false, `Это ловушка: ${REASONS[it.e].name.toLowerCase()}.`);
-    box.remove();
-    run.question("В чём ошибка?", Object.entries(REASONS).map(([k, r]) => [k, r.name, r.sub]), (v2, b2, box2) => {
-      run.markOpts(box2, it.e, v2);
-      end(v2 === it.e, v2 === it.e ? "Ловушка раскрыта." : `${REASONS[it.e].name}.`);
+  dragTo(card, two, (v, t) => {
+    const ok = v === (it.e ? "no" : "ok");
+    t.classList.add(ok ? "is-yes" : "is-no");
+    card.style.transition = "";
+    card.style.transform = "";
+    if (!ok) return end(false, false, it.e ? `Ловушка: ${REASONS[it.e].name.toLowerCase()}` : "Здесь всё верно");
+    if (!it.e) return end(true, true, praise());
+    repair();
+  });
+  run.keys((e) => two[{ ArrowLeft: 0, ArrowRight: 1, 1: 0, 2: 1 }[e.key]]?.click());
+
+  function repair() {
+    run.keys(null);
+    let slips = 0;
+    const now = new Set(inClaim);
+    const bad = () => ws.filter((t) => now.has(t.i) && !t.role);
+    const lack = () => ws.filter((t) => t.role && !t.opt && !now.has(t.i));
+    const left = () => bad().length + lack().length;
+    const write = () => {
+      card.innerHTML = ws.filter((t) => now.has(t.i)).map((t) => `<span>${escapeHtml(t.w.toLowerCase())}</span>`).join(" ");
+    };
+    sc.ask("Ошибка есть. <b>Почини:</b> нажми на лишнее слово или на забытое");
+    dock.querySelector(".rx-two").remove();
+    card.classList.remove("is-grab");
+    f.el.addEventListener("click", (e) => {
+      const b = e.target.closest("button.rx-w");
+      const t = b && ws.find((x) => x.i === Number(b.dataset.i));
+      if (!t || !left()) return;
+      if (bad().includes(t)) {
+        now.delete(t.i);
+        b.classList.remove("is-claim");
+        b.classList.add("is-cut");
+        sc.note("");
+      } else if (t.role && !now.has(t.i)) {
+        now.add(t.i);
+        b.classList.add("is-claim");
+        fly(b, card);
+        sc.note("");
+      } else {
+        slips += 1;
+        f.shake(t.i);
+        sc.note(now.has(t.i) ? `${q(t.w)} стоит в основе по праву.` : `${q(t.w)} в эту основу не входит.`, "is-no");
+        if (slips >= 2) [...bad(), ...lack()].slice(0, 1).forEach((x) => f.word(x.i).classList.add("is-tip"));
+        return;
+      }
+      write();
+      if (left()) return sc.note("Уже лучше. Осталось ещё исправление.", "is-hint");
+      end(!slips, true, slips ? "Теперь основа верная" : "Починено!");
     });
-  }).classList.add("is-two");
-  stage.querySelector(".os-q .os-task").remove();
+  }
 }
 
 export const mountOsnova = createTrainer({
@@ -320,7 +467,8 @@ export const mountOsnova = createTrainer({
   skills: SKILLS,
   skillOf,
   choose,
-  steps: { mark: showMark, multi: showMark, sort: showSort, detect: showDetect },
+  scene: true,
+  steps: { mark: showBuild, multi: showBuild, sort: showSort, detect: showDetect },
   exam: {
     href: "#/trainer/trenazher-osnova-leksikon",
     title: "Задание 2 как на экзамене",
