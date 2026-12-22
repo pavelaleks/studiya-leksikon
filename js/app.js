@@ -4,24 +4,12 @@ import { mountRobot } from "./robot.js?v=land205";
 import { applyTheme, layout, escapeHtml } from "./ui.js?v=land205";
 import { allRules, exercisesFor, findRule, loadContent } from "./content.js?v=land205";
 import { homeHitsHtml, homePage, practiceIndex, rulePage, rulesIndex, egePage, ogePage, thanksPage, literaturePage } from "./pages.js?v=land205";
-import { mountLiterature } from "./literature.js?v=land205";
-import { libraryPage, libraryTitle, mountLibrary } from "./library.js?v=land205";
-import { mountRussian } from "./russian.js?v=land205";
-import { mountOge } from "./oge.js?v=land205";
-import { markVprDone, mountVpr } from "./vpr.js?v=land205";
-import { mountQuiz } from "./quiz.js?v=land205";
 import { bindApplyForm, bindRevealPhone } from "./apply.js?v=land205";
 import { EGE_TITLES } from "./ege.js?v=land205";
-import { renderExercise } from "./exercises.js?v=land205";
-import { mountTrainer } from "./trainers.js?v=land205";
 import { parseRoute } from "./route.js?v=land205";
 import { accessState, currentProfile, currentUser, hasAccess, initAuth, mySolved, onAuthChange, supa } from "./supa.js";
 import { routeSubject, subjectsOf } from "./track.js?v=land205";
 import { markEgeDone, markOgeDone } from "./progress.js?v=land205";
-import { bindLogin, bindPassword, loginPage, mePage, mountMe, passwordPage } from "./account.js?v=land205";
-import { mountTeacher, teacherPage } from "./teacher.js?v=land205";
-import "./session.js?v=land205";
-import { lessonPage, mountLesson } from "./lessons.js?v=land205";
 
 // Время студии: все даты на сайте — по Барнаулу, как в Google Календаре.
 installStudioTime();
@@ -29,6 +17,35 @@ installStudioTime();
 const app = document.getElementById("app");
 let content = null;
 let contentPromise = null;
+
+/** Правила (≈1 МБ) — один раз и только когда понадобились. */
+function ensureContent() {
+  contentPromise ||= loadContent().catch(() => {
+    contentPromise = null; // не загрузилось — в следующий раз попробуем снова
+    return null;
+  });
+  return contentPromise;
+}
+
+/**
+ * Разделы загружаются, когда их открывают: гостю не нужен код кабинета преподавателя.
+ * Чтобы новый раздел не ждал лишнего, load() вызывают и заранее — повторный вызов берёт готовое.
+ */
+const SECTIONS = {
+  literature: () => import("./literature.js?v=land205"),
+  library: () => import("./library.js?v=land205"),
+  ege: () => import("./russian.js?v=land205"),
+  oge: () => import("./oge.js?v=land205"),
+  vpr: () => import("./vpr.js?v=land205"),
+  check: () => import("./quiz.js?v=land205"),
+  exercise: () => import("./exercises.js?v=land205"),
+  trainer: () => import("./trainers.js?v=land205"),
+  me: () => import("./account.js?v=land205"),
+  login: () => import("./account.js?v=land205"),
+  cabinet: () => import("./teacher.js?v=land205"),
+  lesson: () => import("./lessons.js?v=land205"),
+};
+const load = (name) => SECTIONS[name]();
 
 function setTitle(page) {
   document.title = page
@@ -62,7 +79,7 @@ function mountHtml(html, active, opts = {}) {
   bindRevealPhone(app.querySelector(".site-footer") || app);
   bindSkip();
   mountHelper();
-  mountRobot(() => contentPromise);
+  mountRobot(ensureContent);
   if (currentUser()) import("./work-view.js?v=land205").then((m) => m.mountCheckedNote(app)).catch(() => {});
   if (!(opts.preserveScroll || opts.scroll === false)) scrollToTop();
 }
@@ -116,8 +133,8 @@ function bindHomeSearch() {
   });
 }
 
-// Правила (≈1 МБ) нужны только этим разделам; кабинеты и библиотека их не ждут.
-const NEEDS_CONTENT = new Set(["", "formats", "apply", "learn", "contact", "materials", "about", "teacher", "faq", "prices", "reviews", "program-vpr", "program-oge", "program-ege", "platform", "rules", "rule", "practice", "exercise"]);
+// Правила (≈1 МБ) нужны только этим разделам; главная, кабинеты и библиотека их не ждут.
+const NEEDS_CONTENT = new Set(["rules", "rule", "practice", "exercise"]);
 
 /** Журнал для преподавателя: какой раздел открыл ученик (не чаще раза в 5 минут на раздел). */
 function logVisit() {
@@ -135,7 +152,35 @@ function logVisit() {
   supa.rpc("log_visit", { p_section: section, p_path: "/" + parts.join("/").slice(0, 190) }).then(() => {}, () => {});
 }
 
+/** Номер последней отрисовки: пока раздел загружался, ученик мог уйти на другую страницу. */
+let renderNo = 0;
+
 async function render() {
+  const my = ++renderNo;
+  try {
+    await renderRoute(() => my !== renderNo);
+  } catch (err) {
+    console.error(err);
+    if (my === renderNo) await sectionFailed(err);
+  }
+}
+
+/** Раздел не загрузился: сайт обновили, пока вкладка была открыта, или пропала связь. */
+async function sectionFailed(err) {
+  if (!/module|import/i.test(String(err?.message))) return;
+  const entry = (html) => html.match(/src="([^"]*app[^"]*\.js[^"]*)"/)?.[1];
+  const mine = document.querySelector('script[type="module"][src*="app"]')?.getAttribute("src");
+  try {
+    const res = await fetch(location.pathname, { cache: "no-store" });
+    const fresh = res.ok ? entry(await res.text()) : null;
+    if (fresh && mine && fresh !== mine) return location.reload();
+  } catch {}
+  document.body.classList.remove("is-loading");
+  mountHtml(`<div class="empty"><p><strong>Раздел не загрузился.</strong></p><p class="muted">Похоже, прервалась связь.</p><p class="actions" style="justify-content:center"><button type="button" class="btn" id="section-retry">Повторить</button></p></div>`);
+  app.querySelector("#section-retry")?.addEventListener("click", () => location.reload());
+}
+
+async function renderRoute(stale) {
   setTimeout(logVisit, 0);
   const first = parseRoute().parts[0] || "";
   if (!content && NEEDS_CONTENT.has(first)) {
@@ -143,7 +188,8 @@ async function render() {
     mountHtml(skeletonHtml(), "", { hideFooter: true });
     setTitle("Загрузка");
     try {
-      content = (await contentPromise) || (await loadContent());
+      content = (await ensureContent()) || (await loadContent());
+      if (stale()) return;
     } catch (err) {
       document.body.classList.remove("is-loading");
       mountHtml(
@@ -177,7 +223,7 @@ async function render() {
   ]);
   if (!a || homeAnchors.has(a)) {
     document.body.classList.add("is-landing");
-    mountHtml(homePage(content), "home", { scroll: homeAnchors.has(a) ? false : true });
+    mountHtml(homePage(), "home", { scroll: homeAnchors.has(a) ? false : true });
     bindApplyForm(app);
     setTitle("");
     if (homeAnchors.has(a)) {
@@ -272,6 +318,8 @@ async function render() {
     mountHtml(ogePage(), "oge");
     setTitle("ОГЭ по русскому");
     const root = app.querySelector("#oge-root");
+    const { mountOge } = await load("oge");
+    if (stale()) return;
     if (root) await mountOge(root, parts.slice(1));
     return;
   }
@@ -280,6 +328,8 @@ async function render() {
     mountHtml(`<div class="lit-page" id="quiz-root"></div>`, "home");
     setTitle("Проверь себя перед экзаменом");
     const root = app.querySelector("#quiz-root");
+    const { mountQuiz } = await load("check");
+    if (stale()) return;
     if (root) await mountQuiz(root);
     return;
   }
@@ -288,6 +338,8 @@ async function render() {
     mountHtml(`<div class="lit-page" id="vpr-root"><p class="lede muted">Загружаем задания…</p></div>`, "vpr");
     setTitle("ВПР по русскому, 8 класс");
     const root = app.querySelector("#vpr-root");
+    const { mountVpr } = await load("vpr");
+    if (stale()) return;
     if (root) await mountVpr(root, parts.slice(1));
     return;
   }
@@ -324,6 +376,8 @@ async function render() {
       await m.mountPrilozheniya(host, parts[2] || "");
       return;
     }
+    const { mountTrainer } = await load("trainer");
+    if (stale()) return;
     await mountTrainer(host, decodeURIComponent(b));
     scrollToTop();
     setTitle("Тренажёр ОГЭ");
@@ -339,6 +393,8 @@ async function render() {
   }
 
   if (a === "library") {
+    const { libraryPage, libraryTitle, mountLibrary } = await load("library");
+    if (stale()) return;
     mountHtml(libraryPage(), "literature");
     setTitle(libraryTitle(parts.slice(1)));
     await mountLibrary(app, parts.slice(1));
@@ -349,6 +405,8 @@ async function render() {
     mountHtml(literaturePage(), "literature");
     setTitle("Литература · ЕГЭ");
     const root = app.querySelector("#lit-root");
+    const { mountLiterature } = await load("literature");
+    if (stale()) return;
     if (root) await mountLiterature(root, parts.slice(1));
     return;
   }
@@ -357,6 +415,8 @@ async function render() {
     mountHtml(egePage(), "ege");
     setTitle("ЕГЭ по русскому");
     const root = app.querySelector("#rus-root");
+    const { mountRussian } = await load("ege");
+    if (stale()) return;
     if (root) await mountRussian(root, parts.slice(1));
     return;
   }
@@ -367,6 +427,8 @@ async function render() {
   }
 
   if (a === "exercise") {
+    const { renderExercise } = await load("exercise");
+    if (stale()) return;
     const ex = content.exercises.find((e) => e.id === b);
     if (!ex) {
       mountHtml(`<div class="empty">Задание не найдено.</div>`, "practice");
@@ -413,6 +475,8 @@ async function render() {
   }
 
   if (a === "login") {
+    const { bindLogin, loginPage } = await load("login");
+    if (stale()) return;
     mountHtml(loginPage(), "login");
     bindLogin(app);
     setTitle("Вход");
@@ -420,6 +484,8 @@ async function render() {
   }
 
   if (a === "me") {
+    const { bindPassword, mePage, mountMe, passwordPage } = await load("me");
+    if (stale()) return;
     if (b === "password") {
       mountHtml(passwordPage(), "me");
       bindPassword(app);
@@ -455,6 +521,8 @@ async function render() {
   }
 
   if (a === "lesson") {
+    const { lessonPage, mountLesson } = await load("lesson");
+    if (stale()) return;
     mountHtml(lessonPage(), "me");
     setTitle("Занятие");
     await mountLesson(app, parts.slice(1));
@@ -462,6 +530,8 @@ async function render() {
   }
 
   if (a === "cabinet") {
+    const { mountTeacher, teacherPage } = await load("cabinet");
+    if (stale()) return;
     mountHtml(teacherPage(), "teacher");
     setTitle("Кабинет преподавателя");
     await mountTeacher(app, parts.slice(1));
@@ -624,10 +694,14 @@ function markTheme() {
 new MutationObserver(markTheme).observe(app, { childList: true });
 matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => applyTheme());
 
-// Заставка сразу, а не пустой экран; правила грузятся параллельно с проверкой входа.
+// Заставка сразу, а не пустой экран; раздел и правила грузятся параллельно с проверкой входа.
 document.body.classList.add("is-loading");
 mountHtml(skeletonHtml(), "", { hideFooter: true });
-contentPromise = loadContent().catch(() => null);
+{
+  const first = parseRoute().parts[0] || "";
+  if (NEEDS_CONTENT.has(first)) ensureContent();
+  if (Object.hasOwn(SECTIONS, first)) load(first).catch(() => {}); // ошибку покажет render
+}
 /** Отметки «решено» в списках — из базы, чтобы они были на любом устройстве. */
 async function syncSolved() {
   if (!hasAccess()) return;
@@ -635,7 +709,9 @@ async function syncSolved() {
     const map = await mySolved();
     Object.entries(map["ege-rus"] || {}).forEach(([no, refs]) => refs.forEach((id) => markEgeDone({ id, egeTask: Number(no) })));
     Object.entries(map["oge-rus"] || {}).forEach(([no, refs]) => refs.forEach((id) => markOgeDone({ id, ogeTask: Number(no) })));
-    Object.entries(map["vpr-rus"] || {}).forEach(([no, refs]) => refs.forEach((id) => markVprDone({ id, task: Number(no) })));
+    const vprDone = Object.entries(map["vpr-rus"] || {});
+    const { markVprDone } = vprDone.length ? await load("vpr") : {};
+    vprDone.forEach(([no, refs]) => refs.forEach((id) => markVprDone({ id, task: Number(no) })));
   } catch (err) {
     console.warn("sync", err);
   }
@@ -646,4 +722,6 @@ initAuth()
   .finally(() => {
     render();
     syncSolved();
+    // «+10», серии и финальный экран тренировки — после первой отрисовки
+    import("./session.js?v=land205").catch((err) => console.warn("session", err));
   });

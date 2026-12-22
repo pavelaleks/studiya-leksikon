@@ -42,6 +42,14 @@ jobs:
           rm -rf _site/js/literature-data/bank _site/js/literature-data/index.json
           ! grep -rlE --include='*.json' '"(solutionHtml|answerNorm)"' _site/js || (echo "В публикацию попали ответы" && exit 1)
           cp data/orthography.json data/punctuation.json data/stylistics.json data/exercises.json _site/data/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      # Скрипты и стили — в несколько файлов, чтобы сайт открывался быстро (tools/build.mjs).
+      - name: Bundle scripts and styles
+        run: |
+          npm install --no-save --no-package-lock --no-audit --no-fund esbuild@0.25.12
+          node tools/build.mjs _site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

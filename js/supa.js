@@ -7,8 +7,41 @@ import { createClient } from "./vendor/supabase-2.100.0.js";
 export const SUPABASE_URL = "https://mhlpcwquvphrnpxsjzne.supabase.co";
 export const SUPABASE_KEY = "sb_publishable_bPGGvWOilhwuzM0EzIPNzQ_LtyHfT9_";
 
+/**
+ * Соединение иногда «замирает» (VPN, слабая сеть) и браузер ждёт минутами.
+ * Чтение из базы обрываем через 12 секунд и один раз повторяем; обновление входа обрываем
+ * через 15 секунд — повторяет его сама библиотека. Запись, проверку ответов и файлы не трогаем:
+ * повтор мог бы выполнить их дважды.
+ */
+async function patientFetch(input, init = {}) {
+  const url = String(input?.url || input);
+  const method = String(init.method || input?.method || "GET").toUpperCase();
+  const read = method === "GET" && url.includes("/rest/v1/");
+  const refresh = url.includes("/auth/v1/token?grant_type=refresh_token");
+  if (!read && !refresh) return fetch(input, init);
+  const attempt = async (ms) => {
+    const ctl = new AbortController();
+    const stop = () => ctl.abort();
+    if (init.signal?.aborted) stop();
+    init.signal?.addEventListener("abort", stop, { once: true });
+    const timer = setTimeout(stop, ms);
+    try {
+      return await fetch(input, { ...init, signal: ctl.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  try {
+    return await attempt(read ? 12000 : 15000);
+  } catch (err) {
+    if (!read || init.signal?.aborted) throw err;
+    return attempt(20000);
+  }
+}
+
 export const supa = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "pkce" },
+  global: { fetch: patientFetch },
 });
 
 /* ------------------------------------------------------------------ */
@@ -30,6 +63,16 @@ function cachedProfile(uid) {
   }
 }
 
+/** Вход, сохранённый в браузере: читаем сразу, не дожидаясь ответа сервера. */
+function storedSession() {
+  try {
+    const s = JSON.parse(localStorage.getItem(`sb-${new URL(SUPABASE_URL).hostname.split(".")[0]}-auth-token`) || "null");
+    return s?.user?.id && s.refresh_token ? s : null;
+  } catch {
+    return null;
+  }
+}
+
 async function loadProfile() {
   if (!session) {
     profile = null;
@@ -43,6 +86,11 @@ async function loadProfile() {
     console.warn("profile", error);
     return profile;
   }
+  if (!data && profile) {
+    // Пустой ответ бывает, когда вход не успел обновиться из-за связи: это не «профиля нет».
+    const { data: now } = await supa.auth.getSession();
+    if (!now.session && storedSession()) return profile;
+  }
   profile = data || null;
   try {
     localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
@@ -51,8 +99,13 @@ async function loadProfile() {
 }
 
 export async function initAuth() {
-  const { data } = await supa.auth.getSession();
-  session = data.session;
+  // Вход и профиль с прошлого раза берём из браузера, чтобы страница не ждала сервер.
+  // Гостя тоже не держим: вкладки делят блокировку входа, и зависшая вкладка тормозила бы остальные.
+  // Ссылки из писем (?code=…) обрабатывает библиотека — их дожидаемся.
+  const stored = storedSession();
+  const fromLink = /[?&]code=/.test(location.search);
+  if (!fromLink && (!stored || cachedProfile(stored.user.id))) session = stored;
+  else session = (await supa.auth.getSession()).data.session;
   // Профиль с прошлого раза — страница открывается сразу; свежий подтягиваем фоном.
   // Доступ к данным всё равно проверяет база (RLS), кэш влияет только на вид страницы.
   const cached = session ? cachedProfile(session.user.id) : null;
@@ -68,6 +121,8 @@ export async function initAuth() {
   // Внутри обработчика нельзя ждать других запросов к Supabase: они делят блокировку сессии
   // (иначе «Lock … was released because another request stole it»). Поэтому работа — после него.
   supa.auth.onAuthStateChange((event, next) => {
+    // Нет связи — вход не обновился, но и не отменён: остаёмся с тем, что есть.
+    if (event === "INITIAL_SESSION" && !next && session && storedSession()) return;
     const changed = (next?.user?.id || null) !== (session?.user?.id || null);
     session = next;
     if (event === "PASSWORD_RECOVERY" && !location.hash.startsWith("#/me/password")) {

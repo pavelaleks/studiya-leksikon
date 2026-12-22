@@ -2,7 +2,7 @@ import { escapeHtml } from "./ui.js";
 import { legend, mark } from "./markup.js";
 import { EGE_TITLES } from "./ege.js?v=land205";
 import { readProgress } from "./progress.js?v=land205";
-import { STUDIO, studioTelegram, studioWhatsApp } from "./config.js";
+import { STUDIO, studioTelegram, studioWhatsApp, RULE_COUNT } from "./config.js";
 import { iconTelegram, iconWhatsApp } from "./icons.js";
 import { accessState, currentProfile } from "./supa.js";
 
@@ -269,11 +269,8 @@ function homeStartHtml() {
     </div>`;
 }
 
-export function homePage(content) {
-  const ruleCount = content.sections.reduce(
-    (a, s) => a + s.chapters.reduce((b, c) => b + c.rules.length, 0),
-    0
-  );
+export function homePage() {
+  const ruleCount = RULE_COUNT; // главная не ждёт загрузки самих правил
   const ogeTrainers = (STUDIO.trainers || []).length;
   return `
     <section class="landing-hero" aria-label="Студия Лексикон">
@@ -303,6 +300,8 @@ export function homePage(content) {
       <figure class="landing-hero-art">
         <div class="landing-hero-frame">
           <picture>
+            <source media="(max-width: 720px)" type="image/webp" srcset="./css/art/sarbinaz-hero-sm.webp" />
+            <source type="image/webp" srcset="./css/art/sarbinaz-hero.webp" />
             <source media="(max-width: 720px)" srcset="./css/art/sarbinaz-hero-sm.jpg" />
             <img
               src="./css/art/sarbinaz-hero.jpg"
@@ -363,7 +362,7 @@ export function homePage(content) {
       <div class="landing-teacher-card">
         <img
           class="landing-teacher-photo"
-          src="./css/art/alekseev.jpg"
+          src="./css/art/alekseev.webp"
           alt="Павел Викторович Алексеев"
           width="160"
           height="160"
@@ -383,7 +382,7 @@ export function homePage(content) {
       <div class="landing-teacher-card">
         <img
           class="landing-teacher-photo"
-          src="./css/art/alekseeva.jpg"
+          src="./css/art/alekseeva.webp"
           alt="Асель Адилбековна Алексеева"
           width="160"
           height="160"
