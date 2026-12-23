@@ -5,18 +5,18 @@
  * #/cabinet/assign?add=<id>[,<id>…] — сразу положить задания в корзину («Назначить» в банке, «Назначить весь текст» у задания).
  */
 import { escapeHtml } from "./ui.js";
-import { fromBzInput } from "./tz.js?v=land210";
+import { fromBzInput } from "./tz.js?v=land211";
 import { humanError, supa } from "./supa.js";
-import { taskHref } from "./account.js?v=land210";
-import { SOURCES } from "./teacher.js?v=land210";
+import { taskHref } from "./account.js?v=land211";
+import { SOURCES } from "./teacher.js?v=land211";
 import {
   KIND, MODE_LABEL, TEACHER_CHECKED, bindDuePresets, bindPicker, duePresetsHtml, insertItems, pickedStudents, shortSource, snippet, targetPickerHtml,
   isTrainer, trainerLabel, trainerPickerHtml, trainerTasks,
-} from "./lessons.js?v=land210";
-import { addChipsHtml, missingFor, siblingsByPassage } from "./passage-set.js?v=land210";
+} from "./lessons.js?v=land211";
+import { addChipsHtml, missingFor, siblingsByPassage } from "./passage-set.js?v=land211";
 
 const BASKET = "lx-assign-basket";
-const FIELDS = "id, source, bank_file, source_ref, task_no, topic, answer_mode, list_item, is_published, is_own, passage_id";
+const FIELDS = "id, source, bank_file, source_ref, task_no, topic, answer_mode, list_item, is_published, is_own, passage_id, text_set";
 
 const loadBasket = () => {
   try {
@@ -171,7 +171,7 @@ export async function assignView(host, render) {
               <strong>${escapeHtml(label(t))} · <a href="${taskHref(t)}" target="_blank" rel="noopener">${isTrainer(t) ? "открыть" : `№ ${escapeHtml(String(t.source_ref))}`}</a>${t.is_published || isTrainer(t) ? "" : ' <span class="chip">черновик</span>'}</strong>
               <span>${escapeHtml(snippet(t, 260))}</span>
               <span class="muted">${escapeHtml(MODE_LABEL[t.answer_mode] || t.answer_mode)}${TEACHER_CHECKED.has(t.answer_mode) ? " · проверяете вы" : " · проверяет сайт"}</span>
-              ${t.passage_id ? addChipsHtml(missingFor(t, sets, inBasket)) : ""}
+              ${t.text_set ? addChipsHtml(missingFor(t, sets, inBasket)) : ""}
             </span>
             <button type="button" class="btn ${inBasket(t.id) ? "secondary" : ""}" data-toggle="${t.id}">${inBasket(t.id) ? "✓ Выбрано" : "+ Выбрать"}</button>
           </div>`
@@ -197,7 +197,7 @@ export async function assignView(host, render) {
     resultsBox.querySelectorAll("[data-ps-add]").forEach((b) =>
       b.addEventListener("click", () => {
         const own = found.find((x) => x.id === Number(b.closest(".lit-item").querySelector("[data-toggle]").dataset.toggle));
-        const near = sets.get(own.passage_id) || [];
+        const near = sets.get(own.text_set) || [];
         const ids = b.dataset.psAdd.split(",").map(Number);
         const add = [own, ...near.filter((t) => ids.includes(t.id))].filter((t) => !inBasket(t.id)).sort((x, y) => x.task_no - y.task_no);
         const last = basket.reduce((k, x, i) => (x.id === own.id || near.some((t) => t.id === x.id) ? i : k), basket.length - 1);
@@ -373,7 +373,7 @@ export async function assignView(host, render) {
     resultsBox.innerHTML = `<p class="muted">Ищем…</p>`;
     try {
       found = await search(opts);
-      sets = await siblingsByPassage(found.map((t) => t.passage_id), FIELDS).catch(() => new Map());
+      sets = await siblingsByPassage(found.map((t) => t.text_set), FIELDS).catch(() => new Map());
       facet = "";
       drawResults();
     } catch (err) {

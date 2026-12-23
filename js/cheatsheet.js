@@ -3,10 +3,10 @@
 import { BASE } from "./config.js";
 import { accessState, supa } from "./supa.js";
 import { escapeHtml } from "./ui.js";
-import { mark } from "./markup.js?v=land210";
-import { theoryArticleHtml, theoryBody } from "./theory.js?v=land210";
-import { loadWordCards, renderWordCards } from "./word-cards.js?v=land210";
-import { hitSections, matchRules, searchRules } from "./cheat-match.js?v=land210";
+import { mark } from "./markup.js?v=land211";
+import { theoryArticleHtml, theoryBody } from "./theory.js?v=land211";
+import { loadWordCards, renderWordCards } from "./word-cards.js?v=land211";
+import { hitSections, matchRules, searchRules } from "./cheat-match.js?v=land211";
 
 const HIDE_KEY = "leksikon-teacher-hidden";
 const BOOKS = ["orthography", "punctuation", "stylistics"];

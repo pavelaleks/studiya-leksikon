@@ -94,7 +94,7 @@ export function bestOf(list, usage) {
 }
 
 /**
- * Сам выбор: pool — [{ id, no, passage_id }], per — сколько на каждый номер, usage — из taskUsage.
+ * Сам выбор: pool — [{ id, no, text_set }], per — сколько на каждый номер, usage — из taskUsage.
  * whole — полнота набора к тексту важнее новизны (вариант экзамена).
  */
 export function chooseSets({ pool, nos, groups, per, usage = new Map(), whole = false }) {
@@ -113,9 +113,9 @@ export function chooseSets({ pool, nos, groups, per, usage = new Map(), whole = 
     const need = new Map(want.map((n) => [n, per]));
     const texts = new Map();
     pool.forEach((t) => {
-      if (!need.has(t.no) || !t.passage_id) return;
-      if (!texts.has(t.passage_id)) texts.set(t.passage_id, []);
-      texts.get(t.passage_id).push(t);
+      if (!need.has(t.no) || !t.text_set) return;
+      if (!texts.has(t.text_set)) texts.set(t.text_set, []);
+      texts.get(t.text_set).push(t);
     });
     const used = new Set();
     for (;;) {

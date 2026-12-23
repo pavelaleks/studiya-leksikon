@@ -3,20 +3,20 @@
  *  Преподаватель: #/cabinet/lessons — список и создание; #/cabinet/lesson/:id — конструктор и живая таблица.
  *  Ученик: #/lesson/:id — задания урока; #/lesson/:id/:item — одно задание с проверкой по правилам урока.
  */
-import { bz, bzDayStart, fromBz, fromBzInput, toBzInput } from "./tz.js?v=land210";
+import { bz, bzDayStart, fromBz, fromBzInput, toBzInput } from "./tz.js?v=land211";
 import { BASE } from "./config.js";
 import { escapeHtml } from "./ui.js";
-import { loadRealNames, realNameOf, realNamesShown } from "./realnames.js?v=land210";
-import { taskHref } from "./account.js?v=land210";
-import { bindCheck, bindWritten, checkBlockHtml, mountTeacherCheat, writtenBlockHtml } from "./practice.js?v=land210";
-import { SOURCES, bankFiles } from "./teacher.js?v=land210";
+import { loadRealNames, realNameOf, realNamesShown } from "./realnames.js?v=land211";
+import { taskHref } from "./account.js?v=land211";
+import { bindCheck, bindWritten, checkBlockHtml, mountTeacherCheat, writtenBlockHtml } from "./practice.js?v=land211";
+import { SOURCES, bankFiles } from "./teacher.js?v=land211";
 import { accessState, currentUser, humanError, showSolution, supa } from "./supa.js";
-import { nextLessonFor } from "./calendar.js?v=land210";
+import { nextLessonFor } from "./calendar.js?v=land211";
 import {
   EXAMS, alternativeTask, bindIntro, bindTimer, composeVariant, durationText, examState, finishExam, introHtml, resultsHtml, timerHtml,
-} from "./exams.js?v=land210";
-import { repeatNote, taskUsage } from "./task-pick.js?v=land210";
-import { addChipsHtml, missingFor, pickBySets, setHints, siblingsByPassage } from "./passage-set.js?v=land210";
+} from "./exams.js?v=land211";
+import { repeatNote, taskUsage } from "./task-pick.js?v=land211";
+import { addChipsHtml, missingFor, pickBySets, setHints, siblingsByPassage } from "./passage-set.js?v=land211";
 
 export const KIND = { classwork: "в классе", homework: "домашнее", test: "контрольная" };
 export const REVEAL = {
@@ -179,13 +179,17 @@ export const WRITTEN_TYPES = {
   "oge-rus-1": { source: "oge-rus", no: 1, title: "Изложение ОГЭ (задание 1)", group: "Русский язык · ОГЭ" },
   "ege-lit-4": { source: "ege-lit", no: 4, title: "Литература, задание 4: развёрнутый ответ по прозе или драме", group: "Литература · ЕГЭ" },
   "ege-lit-5": { source: "ege-lit", no: 5, title: "Литература, задание 5: сопоставление (проза, драма)", group: "Литература · ЕГЭ" },
+  "ege-lit-4+5": { source: "ege-lit", nos: [4, 5], title: "Литература, задания 4 и 5 к одному тексту (проза, драма)", group: "Литература · ЕГЭ" },
   "ege-lit-9": { source: "ege-lit", no: 9, title: "Литература, задание 9: развёрнутый ответ по лирике", group: "Литература · ЕГЭ" },
   "ege-lit-10": { source: "ege-lit", no: 10, title: "Литература, задание 10: сопоставление стихотворений", group: "Литература · ЕГЭ" },
+  "ege-lit-9+10": { source: "ege-lit", nos: [9, 10], title: "Литература, задания 9 и 10 к одному стихотворению", group: "Литература · ЕГЭ" },
   "ege-lit-11": { source: "ege-lit", no: 11, title: "Сочинение по литературе (задание 11)", group: "Литература · ЕГЭ" },
   "oge-lit-1": { source: "oge-lit", no: 1, title: "Литература ОГЭ, задание 1: ответ по фрагменту", group: "Литература · ОГЭ" },
   "oge-lit-2": { source: "oge-lit", no: 2, title: "Литература ОГЭ, задание 2: анализ другого фрагмента", group: "Литература · ОГЭ" },
+  "oge-lit-1+2": { source: "oge-lit", nos: [1, 2], title: "Литература ОГЭ, задания 1 и 2 к одному тексту", group: "Литература · ОГЭ" },
   "oge-lit-3": { source: "oge-lit", no: 3, title: "Литература ОГЭ, задание 3: ответ по стихотворению", group: "Литература · ОГЭ" },
   "oge-lit-4": { source: "oge-lit", no: 4, title: "Литература ОГЭ, задание 4: сопоставление", group: "Литература · ОГЭ" },
+  "oge-lit-3+4": { source: "oge-lit", nos: [3, 4], title: "Литература ОГЭ, задания 3 и 4 к одному стихотворению", group: "Литература · ОГЭ" },
   "oge-lit-5": { source: "oge-lit", no: 5, title: "Сочинение по литературе ОГЭ (задание 5)", group: "Литература · ОГЭ" },
   "itog-1": { source: "itog", no: 1, title: "Итоговое сочинение · раздел 1 (духовно-нравственные ориентиры)", group: "Итоговое сочинение" },
   "itog-2": { source: "itog", no: 2, title: "Итоговое сочинение · раздел 2 (семья, общество, Отечество)", group: "Итоговое сочинение" },
@@ -205,18 +209,6 @@ function writtenTypeOptions() {
     .join("");
 }
 
-/** Задание для письменной работы: из банка, только такое, которое эти ученики (группа) ещё не отрабатывали. */
-async function pickWrittenTask(source, no, roster = [], exclude = [], groupId = null) {
-  const ex = EXAMS[source];
-  let q = supa.from("tasks").select("id, answer_mode, passage_id").eq("source", source).eq("task_no", no).eq("is_published", true).limit(1000);
-  if (ex) q = q.eq("bank_file", ex.bank(no));
-  const { data, error } = await q;
-  if (error) throw humanError(error);
-  const used = await writtenUsed(roster, groupId, source, no);
-  const pool = (data || []).filter((t) => !exclude.includes(t.id) && !used.has(t));
-  return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
-}
-
 /** Все задания этого типа в банке (кратко) — для выбора текста вручную. */
 const writtenPoolCache = new Map();
 async function writtenPool(source, no) {
@@ -225,7 +217,7 @@ async function writtenPool(source, no) {
   const ex = EXAMS[source];
   let q = supa
     .from("tasks")
-    .select("id, source, task_no, source_ref, passage_id, answer_mode, q:data->>questionText, work:data->>work, author:data->>author")
+    .select("id, source, task_no, source_ref, passage_id, text_set, answer_mode, q:data->>questionText, work:data->>work, author:data->>author")
     .eq("source", source)
     .eq("task_no", no)
     .eq("is_published", true)
@@ -284,6 +276,46 @@ async function writtenUsed(roster, groupId, source, no) {
   return { has: (t) => ids.has(t.id) || Boolean(t.passage_id && passages.has(t.passage_id)) };
 }
 
+const typeNos = (wt) => wt.nos || [wt.no];
+const textOf = (t) => t.text_set || t.passage_id;
+
+/**
+ * Что можно задать как одну письменную работу: [{ id, tasks }]. Обычно это одно задание, а для пары
+ * номеров («4 и 5») — два задания к одному тексту. Если к тексту их больше, каждое попадёт хотя бы в одну пару.
+ */
+async function writtenUnits(wt) {
+  const pools = await Promise.all(typeNos(wt).map((no) => writtenPool(wt.source, no)));
+  if (pools.length === 1) return pools[0].map((t) => ({ id: String(t.id), tasks: [t] }));
+  const byText = pools.map((pool) => {
+    const m = new Map();
+    pool.forEach((t) => textOf(t) && m.set(textOf(t), [...(m.get(textOf(t)) || []), t]));
+    return m;
+  });
+  const out = [];
+  for (const [text, first] of byText[0]) {
+    const lists = [first, ...byText.slice(1).map((m) => m.get(text) || [])];
+    if (lists.some((l) => !l.length)) continue;
+    for (let i = 0; i < Math.max(...lists.map((l) => l.length)); i += 1) {
+      const tasks = lists.map((l) => l[i % l.length]);
+      out.push({ id: tasks.map((t) => t.id).join("-"), tasks });
+    }
+  }
+  return out;
+}
+
+/** Отрабатывали ли эти ученики хотя бы одно из заданий работы. Возвращает { has(unit) }. */
+async function unitsUsed(wt, roster, groupId) {
+  const used = await Promise.all(typeNos(wt).map((no) => writtenUsed(roster, groupId, wt.source, no)));
+  return { has: (u) => u.tasks.some((t, i) => used[i].has(t)) };
+}
+
+/** Замена текста письменной работы: новая работа того же вида или null, если новых не осталось. */
+async function pickWrittenUnit(wt, roster = [], exclude = [], groupId = null) {
+  const [units, used] = await Promise.all([writtenUnits(wt), unitsUsed(wt, roster, groupId)]);
+  const pool = units.filter((u) => !u.tasks.some((t) => exclude.includes(t.id)) && !used.has(u));
+  return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+}
+
 const plain = (html) => {
   const d = document.createElement("div");
   d.innerHTML = String(html || "");
@@ -305,25 +337,45 @@ function gist(qText, typeKey = "") {
   return lines.join(" ");
 }
 
-/** Карточка выбранного текста: начало текста, задание, полный текст — по кнопке. */
-async function writtenPreviewHtml(t, seen, typeKey = "") {
-  let passage = "";
-  if (t.passage_id) {
-    const { data } = await supa.from("passages").select("html").eq("id", t.passage_id).maybeSingle();
-    passage = data?.html || "";
-  }
-  const { data: full } = await supa.from("tasks").select("data").eq("id", t.id).maybeSingle();
-  const sanitize = sanitizeFor(t.source);
-  const q = full?.data?.questionHtml || "";
-  const qGist = gist(full?.data?.questionText || plain(q) || t.q || "", typeKey);
+const unitRefs = (u) => u.tasks.map((t) => escapeHtml(String(t.source_ref))).join(" и ");
+const unitWork = (u) => u.tasks.find((t) => t.work);
+
+/** Карточка выбранной работы: начало текста, задание (или два), полный текст — по кнопке. */
+async function writtenPreviewHtml(unit, seen, typeKey = "") {
+  const ids = [...new Set(unit.tasks.map((t) => t.passage_id).filter(Boolean))];
+  const [{ data: texts }, { data: full }] = await Promise.all([
+    ids.length ? supa.from("passages").select("id, html").in("id", ids) : { data: [] },
+    supa.from("tasks").select("id, data").in("id", unit.tasks.map((t) => t.id)),
+  ]);
+  const htmlOf = (t) => (texts || []).find((p) => p.id === t.passage_id)?.html || "";
+  const first = htmlOf(unit.tasks[0]);
+  const work = unitWork(unit);
+  const many = unit.tasks.length > 1;
+  const parts = unit.tasks.map((t, i) => {
+    const data = (full || []).find((x) => x.id === t.id)?.data || {};
+    const q = data.questionHtml || "";
+    return {
+      t,
+      q,
+      gist: gist(data.questionText || plain(q) || t.q || "", typeKey),
+      // тот же текст второй раз не показываем
+      text: unit.tasks.findIndex((x) => x.passage_id === t.passage_id) === i ? htmlOf(t) : "",
+    };
+  });
+  const sanitize = sanitizeFor(unit.tasks[0].source);
   return `
-    <p class="l-wpick-head"><strong>№ ${escapeHtml(String(t.source_ref))}</strong>${t.work ? ` · «${escapeHtml(t.work)}»${t.author ? `, ${escapeHtml(t.author)}` : ""}` : ""}
+    <p class="l-wpick-head"><strong>№ ${unitRefs(unit)}</strong>${work ? ` · «${escapeHtml(work.work)}»${work.author ? `, ${escapeHtml(work.author)}` : ""}` : ""}
       ${seen ? '<span class="badge">уже отрабатывали — выбрано вручную</span>' : '<span class="chip">ещё не отрабатывали</span>'}</p>
-    ${passage ? `<p class="muted l-wpick-text">${escapeHtml(cut(plain(passage), 360))}</p>` : ""}
-    <p class="l-wpick-q">${escapeHtml(cut(qGist, 700))}</p>
-    <details><summary>Показать ${passage ? "текст и задание" : "задание"} полностью</summary>
-      ${passage ? `<div class="lit-html l-wpick-full">${sanitize(passage)}</div>` : ""}
-      <div class="lit-html">${sanitize(q)}</div>
+    ${first ? `<p class="muted l-wpick-text">${escapeHtml(cut(plain(first), 360))}</p>` : ""}
+    ${parts.map((p) => `<p class="l-wpick-q">${many ? `<strong>Задание ${p.t.task_no}.</strong> ` : ""}${escapeHtml(cut(p.gist, 700))}</p>`).join("")}
+    <details><summary>Показать ${first ? "текст и " : ""}${many ? "задания" : "задание"} полностью</summary>
+      ${parts
+        .map(
+          (p) => `${many ? `<p><strong>Задание ${p.t.task_no}</strong></p>` : ""}
+      ${p.text ? `<div class="lit-html l-wpick-full">${sanitize(p.text)}</div>` : ""}
+      <div class="lit-html">${sanitize(p.q)}</div>`
+        )
+        .join("")}
     </details>`;
 }
 
@@ -763,7 +815,7 @@ export async function lessonsListView(host, render) {
   const listBox = form.querySelector("#l-wlist");
   const usedNow = async () => {
     const wt = WRITTEN_TYPES[wtypeSel.value];
-    return writtenUsed(await rosterNow(), form.querySelector('[name="group_id"]')?.value || null, wt.source, wt.no);
+    return unitsUsed(wt, await rosterNow(), form.querySelector('[name="group_id"]')?.value || null);
   };
   const rosterNow = async () => [...new Set([...(await groupMemberIds(form.querySelector('[name="group_id"]')?.value || "")), ...pickedStudents(form)])];
   const showChosen = async (t, seenSet) => {
@@ -783,7 +835,7 @@ export async function lessonsListView(host, render) {
     const wt = WRITTEN_TYPES[wtypeSel.value];
     pickBox.innerHTML = '<p class="muted">Подбираем…</p>';
     try {
-      const pool = await writtenPool(wt.source, wt.no);
+      const pool = await writtenUnits(wt);
       const seen = await usedNow();
       const fresh = pool.filter((t) => !seen.has(t));
       if (!fresh.length) {
@@ -809,11 +861,11 @@ export async function lessonsListView(host, render) {
     const wt = WRITTEN_TYPES[wtypeSel.value];
     const rows = form.querySelector("#l-wrows");
     rows.innerHTML = '<p class="muted">Загружаем…</p>';
-    const pool = await writtenPool(wt.source, wt.no);
+    const pool = await writtenUnits(wt);
     const seen = await usedNow();
     const showUsed = form.querySelector("#l-wshowused").checked;
     const needle = String(form.querySelector("#l-wsearch").value || "").trim().toLowerCase();
-    const matching = pool.filter((t) => !needle || `${t.source_ref} ${t.q || ""} ${t.work || ""} ${t.author || ""}`.toLowerCase().includes(needle));
+    const matching = pool.filter((u) => !needle || u.tasks.map((t) => `${t.source_ref} ${t.q || ""} ${t.work || ""} ${t.author || ""}`).join(" ").toLowerCase().includes(needle));
     const usedCount = matching.filter((t) => seen.has(t)).length;
     const hits = matching.filter((t) => showUsed || !seen.has(t)).sort((a, b) => seen.has(a) - seen.has(b));
     rows.innerHTML =
@@ -821,8 +873,10 @@ export async function lessonsListView(host, render) {
         .slice(0, 40)
         .map(
           (t) => `<button type="button" class="l-wrow${chosen?.id === t.id ? " is-on" : ""}" data-pick="${t.id}">
-            <strong>№ ${escapeHtml(String(t.source_ref))}${t.work ? ` · «${escapeHtml(t.work)}»` : ""}</strong>${seen.has(t) ? ' <span class="badge">уже отрабатывали</span>' : ""}
-            <span class="muted">${escapeHtml(cut(gist(t.q, wtypeSel.value), 260))}</span></button>`
+            <strong>№ ${unitRefs(t)}${unitWork(t)?.work ? ` · «${escapeHtml(unitWork(t).work)}»` : ""}</strong>${seen.has(t) ? ' <span class="badge">уже отрабатывали</span>' : ""}
+            ${t.tasks
+              .map((x) => `<span class="muted">${t.tasks.length > 1 ? `<b>${x.task_no}.</b> ` : ""}${escapeHtml(cut(gist(x.q, wtypeSel.value), t.tasks.length > 1 ? 180 : 260))}</span>`)
+              .join("")}</button>`
         )
         .join("") +
       `<p class="muted">Найдено: ${hits.length}${hits.length > 40 ? " — показаны первые 40, уточните поиск" : ""}.${
@@ -942,7 +996,7 @@ export async function lessonsListView(host, render) {
     const code = kind === "exam" ? f.get("exam_code") : null;
     const wtype = kind === "written" ? WRITTEN_TYPES[f.get("wtype")] : null;
     const due = kind === "written" ? fromLocalInput(f.get("due_at")) : null;
-    if (wtype && !(chosen && chosen.source === wtype.source && chosen.task_no === wtype.no)) {
+    if (wtype && !(chosen && chosen.tasks[0].source === wtype.source && chosen.tasks.map((t) => t.task_no).join() === typeNos(wtype).join())) {
       st.className = "lit-result is-bad";
       st.textContent = "Сначала выберите текст работы (раздел «Текст работы»).";
       return;
@@ -994,9 +1048,8 @@ export async function lessonsListView(host, render) {
         keepNote(lesson.id, repeatNote(tasks));
       }
       if (wtype) {
-        const task = chosen;
-        if (task) {
-          await insertItems(lesson.id, [task], { kind: "homework", reveal: "after_review", attempts: null, due });
+        if (chosen) {
+          await insertItems(lesson.id, chosen.tasks, { kind: "homework", reveal: "after_review", attempts: null, due });
           if (f.get("open_now")) {
             const { error: e3 } = await supa.from("lessons").update({ status: "live" }).eq("id", lesson.id);
             if (e3) throw humanError(e3);
@@ -1041,7 +1094,7 @@ async function loadLesson(id) {
   const [{ data: items }, members, { data: assignees }, { data: sessions }] = await Promise.all([
     supa
       .from("lesson_items")
-      .select("*, tasks(id, source, bank_file, source_ref, task_no, topic, answer_mode, list_item, is_published, passage_id)")
+      .select("*, tasks(id, source, bank_file, source_ref, task_no, topic, answer_mode, list_item, is_published, passage_id, text_set)")
       .eq("lesson_id", id)
       .order("position")
       .order("added_at"),
@@ -1193,8 +1246,8 @@ function itemsTableHtml(items, lesson, sets = new Map()) {
 
 /** Первое задание работы с этим текстом: у следующих кнопки «к этому же тексту» не повторяем. */
 const firstOfText = (items, i) => {
-  const pid = items[i].tasks?.passage_id;
-  return Boolean(pid) && items.findIndex((x) => x.tasks?.passage_id === pid) === i;
+  const pid = items[i].tasks?.text_set;
+  return Boolean(pid) && items.findIndex((x) => x.tasks?.text_set === pid) === i;
 };
 
 function numbersHtml(files) {
@@ -1293,7 +1346,7 @@ export async function lessonEditView(host, render, id) {
   const [{ data: groups }, { data: allStudents }, sets] = await Promise.all([
     supa.from("groups").select("id, title").eq("archived", false).order("title"),
     supa.from("profiles").select("id, full_name, email").neq("role", "teacher").eq("status", "active").order("full_name"),
-    canExtend ? siblingsByPassage(state.items.map((i) => i.tasks?.passage_id)).catch(() => new Map()) : new Map(),
+    canExtend ? siblingsByPassage(state.items.map((i) => i.tasks?.text_set)).catch(() => new Map()) : new Map(),
   ]);
   const who = [lesson.groups?.title ? `группа «${lesson.groups.title}»` : "", state.assigneeIds.size ? `${state.assigneeIds.size} уч. отдельно` : "", lesson.profiles?.full_name || ""]
     .filter(Boolean)
@@ -1490,12 +1543,23 @@ export async function lessonEditView(host, render, id) {
           const answered = await supa.from("attempts").select("id", { count: "exact", head: true }).eq("item_id", itemId);
           if (answered.count && !confirm("На это задание уже отвечали. Заменить всё равно? Их ответы останутся в истории.")) return;
           if (isWritten) {
-            const w = await supa.from("written_works").select("id", { count: "exact", head: true }).eq("item_id", itemId);
+            // пару к одному тексту меняем целиком, чтобы она осталась парой
+            const text = it.tasks.text_set;
+            const group = text ? items.filter((x) => x.tasks?.text_set === text) : [it];
+            const nos = group.map((x) => x.tasks.task_no);
+            const pair = Object.values(WRITTEN_TYPES).find((t) => t.nos && t.source === it.tasks.source && t.nos.length === nos.length && t.nos.every((n) => nos.includes(n)));
+            const targets = pair ? pair.nos.map((n) => group.find((x) => x.tasks.task_no === n)) : [it];
+            const w = await supa.from("written_works").select("id", { count: "exact", head: true }).in("item_id", targets.map((x) => x.id));
             if (w.count && !confirm("Кто-то уже начал писать по этому тексту. Заменить всё равно? Их черновики и работы останутся, но без привязки к этой работе.")) return;
+            const next = await pickWrittenUnit(pair || { source: it.tasks.source, no: it.tasks.task_no }, rosterIds, items.map((x) => x.task_id), lesson.group_id);
+            if (!next) return alert("Другого подходящего текста в банке нет.");
+            for (const [k, x] of targets.entries()) {
+              const { error } = await supa.from("lesson_items").update({ task_id: next.tasks[k].id }).eq("id", x.id);
+              if (error) return alert(humanError(error).message);
+            }
+            return reload();
           }
-          const alt = isWritten
-            ? (await pickWrittenTask(it.tasks.source, it.tasks.task_no, rosterIds, items.map((x) => x.task_id), lesson.group_id))?.id
-            : await alternativeTask(lesson.exam_code, it.tasks.task_no, it.tasks.passage_id, items.map((x) => x.task_id), await taskUsage(rosterIds, lesson.group_id, id));
+          const alt = await alternativeTask(lesson.exam_code, it.tasks.task_no, it.tasks.text_set, items.map((x) => x.task_id), await taskUsage(rosterIds, lesson.group_id, id));
           if (!alt) return alert("Другого подходящего задания в банке нет.");
           const { error } = await supa.from("lesson_items").update({ task_id: alt }).eq("id", itemId);
           if (error) return alert(humanError(error).message);
@@ -1542,7 +1606,7 @@ export async function lessonEditView(host, render, id) {
     b.addEventListener("click", async () => {
       const ids = b.dataset.psAdd.split(",").map(Number);
       const tasks = [...sets.values()].flat().filter((t) => ids.includes(t.id));
-      const pid = tasks[0]?.passage_id;
+      const pid = tasks[0]?.text_set;
       host.querySelectorAll("#l-items [data-ps-add]").forEach((x) => (x.disabled = true));
       try {
         await insertItems(id, tasks, readDefaults(), items.length);
@@ -1550,7 +1614,7 @@ export async function lessonEditView(host, render, id) {
         if (error) throw humanError(error);
         const added = now.filter((x) => ids.includes(x.task_id));
         const order = now.filter((x) => !ids.includes(x.task_id));
-        const last = Math.max(...order.map((x, k) => (items.find((it) => it.id === x.id)?.tasks?.passage_id === pid ? k : -1)));
+        const last = Math.max(...order.map((x, k) => (items.find((it) => it.id === x.id)?.tasks?.text_set === pid ? k : -1)));
         order.splice(last + 1, 0, ...added);
         const res = await Promise.all(
           order.map((x, k) => (x.position === k + 1 ? null : supa.from("lesson_items").update({ position: k + 1 }).eq("id", x.id)))
@@ -1718,7 +1782,7 @@ export async function lessonEditView(host, render, id) {
     try {
       let q = supa
         .from("tasks")
-        .select("id, source, bank_file, source_ref, task_no, topic, answer_mode, list_item, is_published, passage_id")
+        .select("id, source, bank_file, source_ref, task_no, topic, answer_mode, list_item, is_published, passage_id, text_set")
         .eq("source", f.get("source"))
         .eq("bank_file", f.get("bank"))
         .order("position")
@@ -1733,8 +1797,8 @@ export async function lessonEditView(host, render, id) {
       if (f.get("hideworked")) list = list.filter((t) => !worked.has(t.id));
       const total = list.length;
       list = list.slice(0, 60);
-      const near = canExtend ? await siblingsByPassage(list.map((t) => t.passage_id)).catch(() => new Map()) : new Map();
-      const chips = (t) => (t.passage_id ? addChipsHtml(missingFor(t, near, (tid) => items.some((it) => it.task_id === tid))) : "");
+      const near = canExtend ? await siblingsByPassage(list.map((t) => t.text_set)).catch(() => new Map()) : new Map();
+      const chips = (t) => (t.text_set ? addChipsHtml(missingFor(t, near, (tid) => items.some((it) => it.task_id === tid))) : "");
       let added = 0;
       resultsBox.innerHTML = list.length
         ? `<p class="l-added card" id="l-added" hidden><span></span> <button type="button" class="btn secondary" id="l-added-reload">Обновить список заданий</button></p>
@@ -1781,7 +1845,7 @@ export async function lessonEditView(host, render, id) {
           const row = b.closest(".lit-item");
           const own = list.find((t) => t.id === Number(row.querySelector("[data-pick]").dataset.pick));
           const ids = b.dataset.psAdd.split(",").map(Number);
-          const tasks = [own, ...(near.get(own.passage_id) || []).filter((t) => ids.includes(t.id))].filter((t) => !items.some((it) => it.task_id === t.id)).sort((x, y) => x.task_no - y.task_no);
+          const tasks = [own, ...(near.get(own.text_set) || []).filter((t) => ids.includes(t.id))].filter((t) => !items.some((it) => it.task_id === t.id)).sort((x, y) => x.task_no - y.task_no);
           row.querySelectorAll("[data-ps-add]").forEach((x) => (x.disabled = true));
           try {
             await insertItems(id, tasks, readDefaults(), items.length);
@@ -2230,7 +2294,7 @@ async function lessonTask(host, { lesson, items }, itemId, att, { mode = "normal
       ${closed ? closedNoteHtml(lesson) : ""}
       ${
         lesson.kind === "written"
-          ? `<p class="eyebrow">Письменная работа${it.due_at ? ` · сдать до ${fmtDT(it.due_at)}` : ""}</p>
+          ? `<p class="eyebrow">Письменная работа${items.length > 1 ? ` · задание ${t.task_no ?? ""} · ${i + 1} из ${items.length}` : ""}${it.due_at ? ` · сдать до ${fmtDT(it.due_at)}` : ""}</p>
       <h1>${escapeHtml(lesson.title)}</h1>
       ${it.due_at && new Date(it.due_at) < new Date() && !written_done && !closed ? `<p class="lit-result is-bad">Срок сдачи прошёл. Всё равно напиши и отправь — преподаватель увидит, что работа сдана позже.</p>` : ""}
       ${lesson.notes ? `<p class="l-note">${escapeHtml(lesson.notes)}</p>` : ""}`

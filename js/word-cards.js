@@ -2,7 +2,7 @@
 // Таблицы word_cards и rule_cards открыты только преподавателю (RLS).
 import { supa } from "./supa.js";
 import { escapeHtml } from "./ui.js";
-import { theoryArticleHtml } from "./theory.js?v=land210";
+import { theoryArticleHtml } from "./theory.js?v=land211";
 
 const GAP = /\.{2,}|…|_+/;
 const TOKEN = /[а-яё-]*(?:\.{2,}|…|_+)[а-яё-]*/i;

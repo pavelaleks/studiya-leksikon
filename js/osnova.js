@@ -4,9 +4,9 @@
 // Ответ проверяется сразу, слово за словом; движение — в trainer-scene.js, вид — css/scene.css.
 // Общий ход раунда, память и страница ступеней — в trainer-core.js.
 import { escapeHtml } from "./ui.js";
-import { LEVELS, REASONS, TYPES } from "./osnova-data.js?v=land210";
-import { createTrainer, joinRole, norm, parse, rand, words } from "./trainer-core.js?v=land210";
-import { calm, dragTo, film, fly, sink } from "./trainer-scene.js?v=land210";
+import { LEVELS, REASONS, TYPES } from "./osnova-data.js?v=land211";
+import { createTrainer, joinRole, norm, parse, rand, words } from "./trainer-core.js?v=land211";
+import { calm, dragTo, film, fly, sink } from "./trainer-scene.js?v=land211";
 
 const ROUND = { mark: 8, multi: 7, sort: 12 };
 const SKILLS = {

@@ -5,8 +5,8 @@
  *  - письменная работа: черновик, фото, сдача на проверку, оценка.
  */
 import { escapeHtml } from "./ui.js";
-import { mountPassageSet } from "./passage-set.js?v=land210";
-import { downloadCanvas, markedTextHtml, marksListHtml, renderPhoto, studentReviewHtml } from "./review.js?v=land210";
+import { mountPassageSet } from "./passage-set.js?v=land211";
+import { downloadCanvas, markedTextHtml, marksListHtml, renderPhoto, studentReviewHtml } from "./review.js?v=land211";
 import {
   accessState,
   currentUser,
@@ -115,7 +115,7 @@ export function checkBlockHtml({ label, placeholder = "Введите ответ
 export async function mountTeacherCheat(holder, problem, solution) {
   if (accessState() !== "teacher") return;
   try {
-    const { mountCheatsheet } = await import("./cheatsheet.js?v=land210");
+    const { mountCheatsheet } = await import("./cheatsheet.js?v=land211");
     await mountCheatsheet(holder, problem._tid, { question: problem.questionHtml, solution });
   } catch (err) {
     console.warn("Шпаргалка не загрузилась", err);

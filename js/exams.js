@@ -7,7 +7,7 @@
  * Время можно поменять в каждой работе: если расписание изменится, поправьте EXAMS ниже.
  */
 import { escapeHtml } from "./ui.js";
-import { bestOf, chooseSets, taskUsage } from "./task-pick.js?v=land210";
+import { bestOf, chooseSets, taskUsage } from "./task-pick.js?v=land211";
 import { humanError, saveWork, supa, myWorkFor } from "./supa.js";
 
 export const EXAMS = {
@@ -100,7 +100,7 @@ export async function composeVariant(code, studentIds = [], groupId = null, less
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supa
       .from("tasks")
-      .select("id, task_no, passage_id")
+      .select("id, task_no, text_set")
       .eq("source", code)
       .in("bank_file", files)
       .eq("is_published", true)
@@ -116,11 +116,11 @@ export async function composeVariant(code, studentIds = [], groupId = null, less
 }
 
 /** Заменить одно задание варианта на другое того же номера (с тем же текстом, если он общий). */
-export async function alternativeTask(code, taskNo, passageId, excludeIds, usage = new Map()) {
-  let q = supa.from("tasks").select("id, passage_id").eq("source", code).eq("task_no", taskNo).eq("is_published", true).limit(500);
+export async function alternativeTask(code, taskNo, textSet, excludeIds, usage = new Map()) {
+  let q = supa.from("tasks").select("id, text_set").eq("source", code).eq("task_no", taskNo).eq("is_published", true).limit(500);
   const ex = EXAMS[code];
   const shared = ex?.groups.some((g) => g.includes(taskNo));
-  if (shared && passageId) q = q.eq("passage_id", passageId);
+  if (shared && textSet) q = q.eq("text_set", textSet);
   if (ex) q = q.eq("bank_file", ex.bank(taskNo));
   const { data, error } = await q;
   if (error) throw humanError(error);

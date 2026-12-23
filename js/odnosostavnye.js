@@ -3,8 +3,8 @@
 // Главный приём: ученик подставляет в предложение деятеля (я, ты, мы, вы, они, никто) и по нему называет тип.
 // Общий ход раунда, память и страница ступеней — в trainer-core.js.
 import { escapeHtml } from "./ui.js";
-import { LEVELS, TYPES } from "./odnosostavnye-data.js?v=land210";
-import { createTrainer, joinRole, norm, parse, rand, sentenceHtml, words } from "./trainer-core.js?v=land210";
+import { LEVELS, TYPES } from "./odnosostavnye-data.js?v=land211";
+import { createTrainer, joinRole, norm, parse, rand, sentenceHtml, words } from "./trainer-core.js?v=land211";
 
 const SKILLS = {
   subj: "Есть ли подлежащее",

@@ -4,12 +4,13 @@
  *  - pickBySets — автоподбор к занятию: отмеченные номера берутся из одного текста;
  *  - siblingsByPassage — что ещё есть в банке к тем же текстам (подсказки преподавателю);
  *  - mountPassageSet — подсказка ученику под заданием: «к этому тексту есть ещё…».
- * Связь хранится в базе: tasks.passage_id.
+ * Связь хранится в базе: tasks.text_set. Обычно это passage_id; отличается, когда один и тот же текст
+ * записан несколько раз (ОГЭ по литературе: стихотворение к № 3 и оно же вместе со вторым — к № 4).
  */
 import { escapeHtml } from "./ui.js";
-import { EXAMS } from "./exams.js?v=land210";
-import { chooseSets } from "./task-pick.js?v=land210";
-import { TRACK_HREF } from "./track.js?v=land210";
+import { EXAMS } from "./exams.js?v=land211";
+import { chooseSets } from "./task-pick.js?v=land211";
+import { TRACK_HREF } from "./track.js?v=land211";
 import { accessState, currentUser, humanError, supa } from "./supa.js";
 
 const WRITTEN = new Set(["open", "essay"]);
@@ -45,7 +46,7 @@ export async function pickBySets({ source, banks, per = 1, exclude = new Set(), 
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supa
       .from("tasks")
-      .select("id, bank_file, passage_id, answer_mode")
+      .select("id, bank_file, text_set, answer_mode")
       .eq("source", source)
       .in("bank_file", banks.map((b) => b.bank))
       .eq("is_published", true)
@@ -60,29 +61,29 @@ export async function pickBySets({ source, banks, per = 1, exclude = new Set(), 
   return chooseSets({ pool, nos: banks.map((b) => Number(b.no)), groups: EXAMS[source]?.groups || [], per, usage });
 }
 
-/** Задания банка к этим текстам: Map passage_id → [task] по порядку номеров. */
-export async function siblingsByPassage(passageIds, fields = "id, source, bank_file, source_ref, task_no, answer_mode, passage_id") {
-  const ids = [...new Set(passageIds.filter(Boolean))];
+/** Задания банка к этим текстам: Map text_set → [task] по порядку номеров. */
+export async function siblingsByPassage(textSets, fields = "id, source, bank_file, source_ref, task_no, answer_mode, text_set") {
+  const ids = [...new Set(textSets.filter(Boolean))];
   const out = new Map();
   for (let i = 0; i < ids.length; i += 60) {
     const { data, error } = await supa
       .from("tasks")
       .select(fields)
-      .in("passage_id", ids.slice(i, i + 60))
+      .in("text_set", ids.slice(i, i + 60))
       .eq("is_published", true)
       .not("task_no", "is", null)
       .order("task_no")
       .order("id")
       .limit(1000);
     if (error) throw humanError(error);
-    data.forEach((t) => out.set(t.passage_id, [...(out.get(t.passage_id) || []), t]));
+    data.forEach((t) => out.set(t.text_set, [...(out.get(t.text_set) || []), t]));
   }
   return out;
 }
 
 /** Чего к тексту задания ещё не взяли: по одному заданию на каждый другой номер; taken(id) — уже взято. */
 export function missingFor(task, sets, taken = () => false) {
-  const list = sets.get(task.passage_id) || [];
+  const list = sets.get(task.text_set) || [];
   const have = new Set([task.task_no, ...list.filter((t) => taken(t.id)).map((t) => t.task_no)]);
   const out = [];
   list.forEach((t) => {
@@ -113,9 +114,9 @@ export async function mountPassageSet(root, taskId) {
   const state = accessState();
   if (!article || !taskId || (state !== "student" && state !== "teacher")) return;
   try {
-    const { data: me } = await supa.from("tasks").select("id, source, task_no, passage_id").eq("id", taskId).maybeSingle();
-    if (!me?.passage_id || me.task_no == null || !TRACK_HREF[me.source]) return;
-    const list = ((await siblingsByPassage([me.passage_id])).get(me.passage_id) || []).filter((t) => t.source === me.source);
+    const { data: me } = await supa.from("tasks").select("id, source, task_no, text_set").eq("id", taskId).maybeSingle();
+    if (!me?.text_set || me.task_no == null || !TRACK_HREF[me.source]) return;
+    const list = ((await siblingsByPassage([me.text_set])).get(me.text_set) || []).filter((t) => t.source === me.source);
     const ids = list.map((t) => t.id);
     const nos = [...new Set(list.map((t) => t.task_no))];
     if (nos.length < 2) return;
