@@ -3,20 +3,20 @@
  *  Преподаватель: #/cabinet/lessons — список и создание; #/cabinet/lesson/:id — конструктор и живая таблица.
  *  Ученик: #/lesson/:id — задания урока; #/lesson/:id/:item — одно задание с проверкой по правилам урока.
  */
-import { bz, bzDayStart, fromBz, fromBzInput, toBzInput } from "./tz.js?v=land209";
+import { bz, bzDayStart, fromBz, fromBzInput, toBzInput } from "./tz.js?v=land210";
 import { BASE } from "./config.js";
 import { escapeHtml } from "./ui.js";
-import { loadRealNames, realNameOf, realNamesShown } from "./realnames.js?v=land209";
-import { taskHref } from "./account.js?v=land209";
-import { bindCheck, bindWritten, checkBlockHtml, mountTeacherCheat, writtenBlockHtml } from "./practice.js?v=land209";
-import { SOURCES, bankFiles } from "./teacher.js?v=land209";
+import { loadRealNames, realNameOf, realNamesShown } from "./realnames.js?v=land210";
+import { taskHref } from "./account.js?v=land210";
+import { bindCheck, bindWritten, checkBlockHtml, mountTeacherCheat, writtenBlockHtml } from "./practice.js?v=land210";
+import { SOURCES, bankFiles } from "./teacher.js?v=land210";
 import { accessState, currentUser, humanError, showSolution, supa } from "./supa.js";
-import { nextLessonFor } from "./calendar.js?v=land209";
+import { nextLessonFor } from "./calendar.js?v=land210";
 import {
   EXAMS, alternativeTask, bindIntro, bindTimer, composeVariant, durationText, examState, finishExam, introHtml, resultsHtml, timerHtml,
-} from "./exams.js?v=land209";
-import { repeatNote, taskUsage } from "./task-pick.js?v=land209";
-import { addChipsHtml, missingFor, pickBySets, setHints, siblingsByPassage } from "./passage-set.js?v=land209";
+} from "./exams.js?v=land210";
+import { repeatNote, taskUsage } from "./task-pick.js?v=land210";
+import { addChipsHtml, missingFor, pickBySets, setHints, siblingsByPassage } from "./passage-set.js?v=land210";
 
 export const KIND = { classwork: "в классе", homework: "домашнее", test: "контрольная" };
 export const REVEAL = {

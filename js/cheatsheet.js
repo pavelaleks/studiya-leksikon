@@ -3,9 +3,10 @@
 import { BASE } from "./config.js";
 import { accessState, supa } from "./supa.js";
 import { escapeHtml } from "./ui.js";
-import { mark } from "./markup.js?v=land209";
-import { theoryArticleHtml, theoryBody } from "./theory.js?v=land209";
-import { hitSections, matchRules, searchRules } from "./cheat-match.js?v=land209";
+import { mark } from "./markup.js?v=land210";
+import { theoryArticleHtml, theoryBody } from "./theory.js?v=land210";
+import { loadWordCards, renderWordCards } from "./word-cards.js?v=land210";
+import { hitSections, matchRules, searchRules } from "./cheat-match.js?v=land210";
 
 const HIDE_KEY = "leksikon-teacher-hidden";
 const BOOKS = ["orthography", "punctuation", "stylistics"];
@@ -124,8 +125,12 @@ export async function mountCheatsheet(holder, taskId, html = {}) {
   const ege = task.source === "ege-rus";
   const russian = /rus|vpr/.test(task.source);
   let note = key?.teacher_notes || "";
+  // разбор по словам есть не для всех номеров; без него панель работает как раньше
+  const words = ege ? await loadWordCards(task.source, task.task_no, html).catch(() => null) : null;
+  if (!holder.isConnected) return;
 
   const tabs = [
+    ...(words ? [["words", "По словам"]] : []),
     ...(ege ? [["rule", "Правило"], ["theory", "Теория"]] : []),
     ...(russian ? [["search", "Поиск"]] : []),
     ["note", "Заметка"],
@@ -158,6 +163,9 @@ export async function mountCheatsheet(holder, taskId, html = {}) {
   const noteDot = () => panel.querySelector('[data-tab="note"]').classList.toggle("has-note", Boolean(note.trim()));
 
   const FILL = {
+    words(box) {
+      renderWordCards(box, words);
+    },
     async rule(box) {
       const [rules, chapters] = await Promise.all([loadRules(), chaptersOf(task.source, task.task_no)]);
       const found = matchRules(task.task_no, html.question, html.solution).filter((f) => rules.has(f.id));

@@ -4,9 +4,9 @@
  * Очки начисляет сервер (таблица xp_events), здесь — только показ и подсказки.
  */
 import { escapeHtml } from "./ui.js";
-import { currentTrack } from "./track.js?v=land209";
-import { groupOf } from "./passage-set.js?v=land209";
-import { EXAMS, autoNumbers, composeVariant, durationText } from "./exams.js?v=land209";
+import { currentTrack } from "./track.js?v=land210";
+import { groupOf } from "./passage-set.js?v=land210";
+import { EXAMS, autoNumbers, composeVariant, durationText } from "./exams.js?v=land210";
 import { currentUser, humanError, supa } from "./supa.js";
 
 const LEVELS = [
@@ -514,7 +514,7 @@ export async function mountDaily(root, d, profile) {
   try {
     localStorage.setItem(`daily-done-${currentUser()?.id}-${today}`, JSON.stringify(list.filter((t) => solvedToday(t.id)).map((t) => t.id)));
   } catch {}
-  import("./session.js?v=land209").then((m) => m.maybeCelebrateDaily(doneN, list.length)).catch(() => {});
+  import("./session.js?v=land210").then((m) => m.maybeCelebrateDaily(doneN, list.length)).catch(() => {});
   host.querySelector("#daily-new").addEventListener("click", () => {
     try {
       localStorage.removeItem(dailyKey());

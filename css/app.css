@@ -2915,3 +2915,22 @@ a.ps-no:hover { border-color: var(--accent); }
 .cheat-hit:hover b { color: var(--accent); }
 .cheat-hit span { color: var(--ink-soft); font-size: 0.9rem; }
 .cheat-note { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; line-height: 1.5; resize: vertical; }
+
+/* шпаргалка: разбор по словам */
+.wc-row { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.wc-row:last-child { border-bottom: 0; }
+.wc-row h4 { margin: 0 0 4px; font-size: 1rem; color: var(--ink-soft); }
+.wc-row.is-fit h4 { color: var(--ok); }
+.wc-row ul { margin: 0; padding: 0; list-style: none; }
+.wc-word, .wc-none { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 2px 16px; align-items: baseline; width: 100%; min-height: 40px; padding: 8px 6px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; text-align: left; }
+.wc-word { cursor: pointer; }
+.wc-word:hover { background: var(--accent-soft); }
+.wc-w { font-size: 1.08rem; overflow-wrap: anywhere; }
+.wc-l { color: var(--accent); font-weight: 800; }
+.wc-why { color: var(--ink-soft); }
+.wc-word.has-note .wc-why::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 8px; border-radius: 50%; background: var(--accent); }
+.wc-more { padding: 4px 6px 12px; }
+.wc-more p { margin: 4px 0; }
+.wc-note span { display: block; margin: 8px 0 4px; color: var(--ink-soft); font-size: 0.9rem; }
+.wc-rnote { white-space: pre-line; }
+@media (max-width: 560px) { .wc-word, .wc-none { grid-template-columns: 1fr; } }

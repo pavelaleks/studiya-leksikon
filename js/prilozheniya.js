@@ -3,8 +3,8 @@
 // Главный приём: приложение — второе имя предмета. Ученик находит его, поворачивает падеж, сам ставит знаки в предложение.
 // Общий ход раунда, память и страница ступеней — в trainer-core.js.
 import { escapeHtml } from "./ui.js";
-import { LEVELS, RULES } from "./prilozheniya-data.js?v=land209";
-import { createTrainer, joinRole, norm, parse, rand, sentenceHtml, words } from "./trainer-core.js?v=land209";
+import { LEVELS, RULES } from "./prilozheniya-data.js?v=land210";
+import { createTrainer, joinRole, norm, parse, rand, sentenceHtml, words } from "./trainer-core.js?v=land210";
 
 const SKILLS = {
   find: "Найти приложение",

@@ -3,8 +3,8 @@
 // Главный приём: ученик находит границы частей, «надевает» на них скобки и видит, как схема складывается сама.
 // Общий ход раунда, память и страница ступеней — в trainer-core.js; схемы строятся из разметки банка.
 import { escapeHtml } from "./ui.js";
-import { AND, BSP, LEVELS } from "./skhemy-data.js?v=land209";
-import { createTrainer, rand } from "./trainer-core.js?v=land209";
+import { AND, BSP, LEVELS } from "./skhemy-data.js?v=land210";
+import { createTrainer, rand } from "./trainer-core.js?v=land210";
 
 const SKILLS = {
   cut: "Границы частей",

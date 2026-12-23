@@ -1,15 +1,15 @@
 /** Вход, регистрация и личный кабинет ученика (#/login, #/me). */
-import { itogDates } from "./itog-data.js?v=land209";
-import { bz, bzDayStart } from "./tz.js?v=land209";
+import { itogDates } from "./itog-data.js?v=land210";
+import { bz, bzDayStart } from "./tz.js?v=land210";
 import { escapeHtml, themeSwitchHtml } from "./ui.js";
-import { isPseudoEmail, loginOf, loginToEmail } from "./pseudo.js?v=land209";
-import { bindTgHome, mountTg, tgHomeHtml, tgInvite, tgSlotHtml } from "./telegram.js?v=land209";
-import { movedHtml, myNextLessons } from "./calendar.js?v=land209";
-import { GRADES, SUBJECTS, TRACK_TITLE, courseLabel, currentTrack, setTrack, subjectsOf, tracksOf } from "./track.js?v=land209";
+import { isPseudoEmail, loginOf, loginToEmail } from "./pseudo.js?v=land210";
+import { bindTgHome, mountTg, tgHomeHtml, tgInvite, tgSlotHtml } from "./telegram.js?v=land210";
+import { movedHtml, myNextLessons } from "./calendar.js?v=land210";
+import { GRADES, SUBJECTS, TRACK_TITLE, courseLabel, currentTrack, setTrack, subjectsOf, tracksOf } from "./track.js?v=land210";
 import {
   badges, badgesHtml, bindSelfExam, examCodeOf, heroHtml, howPointsHtml, loadDashboard, mountDaily, selfExamHtml,
-} from "./dashboard.js?v=land209";
-import { checkedHomeHtml, workTaskHref } from "./work-view.js?v=land209";
+} from "./dashboard.js?v=land210";
+import { checkedHomeHtml, workTaskHref } from "./work-view.js?v=land210";
 import {
   accessState,
   currentProfile,
@@ -425,7 +425,7 @@ export async function mountMe(root) {
   // Все запросы кабинета — одной волной.
   const [dash, lessonsHtml, stats, mistakes, works, myGroups, tgHref] = await Promise.all([
     state === "student" ? loadDashboard().catch(() => null) : null,
-    import("./lessons.js?v=land209")
+    import("./lessons.js?v=land210")
       .then((m) => (isProfile ? m.myLessonsHtml() : m.myHomeData().then((d) => ({ ...d, fmtDue: m.fmtDue }))))
       .catch(() => (isProfile ? "" : null)),
     isProfile ? supa.from("task_stats").select("*").eq("student_id", user.id) : { data: [] },
@@ -506,7 +506,7 @@ export async function mountMe(root) {
     bindTgHome(host);
     if (student) mountSchedule(host, home, groupNames);
     if (student && subjectsOf(p).lit)
-      import("./reading-list.js?v=land209")
+      import("./reading-list.js?v=land210")
         .then((m) => m.mountHomeCard(host.querySelector("#me-reading"), p))
         .catch((e) => console.warn(e));
     host.querySelectorAll("[data-guide-close]").forEach((b) =>
